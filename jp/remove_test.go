@@ -755,6 +755,14 @@ func TestExprRemoveIndexedSlice(t *testing.T) {
 	tt.Equal(t, 13, jp.N(2).N(2).First(result))
 }
 
+func TestExprRemoveOneIndexedReverseSlice(t *testing.T) {
+	x := jp.MustParseString("$[2][::-2]")
+	result := x.MustRemoveOne(indexedData())
+	tt.Equal(t, 11, jp.N(2).N(0).First(result))
+	tt.Equal(t, 12, jp.N(2).N(1).First(result))
+	tt.Equal(t, false, jp.N(2).N(2).Has(result))
+}
+
 func TestExprRemoveIndexedUnion(t *testing.T) {
 	x := jp.MustParseString("$[2][0,1]")
 
