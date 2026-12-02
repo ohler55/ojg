@@ -217,15 +217,9 @@ func (f Slice) removeOne(value any) (out any, changed bool) {
 			}
 		}
 	case RemovableIndexed:
-		size := tv.Size()
-		if start, end, step := f.startEndStep(size); step != 0 {
-			for i := 0; i < size; i++ {
-				if inStep(i, start, end, step) {
-					changed = true
-					tv.RemoveValueAtIndex(i)
-					break
-				}
-			}
+		if start, _, step := f.startEndStep(tv.Size()); step != 0 {
+			changed = true
+			tv.RemoveValueAtIndex(start)
 		}
 	default:
 		rv := reflect.ValueOf(value)
