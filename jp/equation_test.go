@@ -117,3 +117,20 @@ func TestEquationUnary(t *testing.T) {
 	tt.Equal(t, 2, jp.MustParseString("[0].x").First(stack))
 	tt.Equal(t, 2, jp.MustParseString("[0].y").First(stack))
 }
+
+func TestEquationAppendPrecedence(t *testing.T) {
+	eq := jp.Multiply(jp.ConstInt(2), jp.Add(jp.ConstInt(3), jp.ConstInt(4)))
+	tt.Equal(t, "(2 * (3 + 4))", eq.String())
+
+	eq = jp.Multiply(jp.Add(jp.ConstInt(1), jp.ConstInt(2)), jp.ConstInt(3))
+	tt.Equal(t, "((1 + 2) * 3)", eq.String())
+
+	eq = jp.And(
+		jp.Eq(jp.Get(jp.A().C("a")), jp.ConstInt(1)),
+		jp.Or(
+			jp.Eq(jp.Get(jp.A().C("b")), jp.ConstInt(2)),
+			jp.Eq(jp.Get(jp.A().C("c")), jp.ConstInt(3)),
+		),
+	)
+	tt.Equal(t, "(@.a == 1 && (@.b == 2 || @.c == 3))", eq.String())
+}
