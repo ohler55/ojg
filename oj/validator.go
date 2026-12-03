@@ -174,7 +174,12 @@ func (p *Validator) validateBuffer(buf []byte, last bool) error {
 				continue
 			}
 		case numComma:
-			if 0 < len(p.stack) && p.stack[len(p.stack)-1] == '{' {
+			// A comma after a top level number is not valid, the same as the
+			// parser. Inside a container it separates members.
+			if len(p.stack) == 0 {
+				return p.newError(off, "unexpected comma")
+			}
+			if p.stack[len(p.stack)-1] == '{' {
 				p.mode = keyMap
 			} else {
 				p.mode = commaMap

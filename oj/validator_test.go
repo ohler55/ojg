@@ -113,6 +113,9 @@ func TestValidatorValidateString(t *testing.T) {
 		{src: `[0,nuts]`, expect: "expected null at 1:6"},
 		{src: `[0,fail]`, expect: "expected false at 1:6"},
 		{src: `-x`, expect: "invalid number at 1:2"},
+		// A comma can not follow a top level number, not even in a stream.
+		{src: `0,`, expect: "unexpected comma at 1:2"},
+		{src: `1,2`, expect: "unexpected comma at 1:2", onlyOne: true},
 		{src: `0]`, expect: "unexpected array close at 1:2"},
 		{src: `0}`, expect: "unexpected object close at 1:2"},
 		{src: `0x`, expect: "invalid number at 1:2"},
