@@ -372,6 +372,29 @@ func TestParserParseReaderSplitBOM(t *testing.T) {
 	tt.Equal(t, []any{true}, v)
 }
 
+func TestParserParseReaderSplitDecimal(t *testing.T) {
+	// A short read can end right after the decimal point.
+	for _, d := range []struct {
+		src    string
+		expect any
+	}{
+		{src: "1.5", expect: 1.5},
+		{src: "[0.5 ]", expect: []any{0.5}},
+		{src: "[1.25,-2.5e2]", expect: []any{1.25, -250.0}},
+		{src: `{"a":1.5}`, expect: map[string]any{"a": 1.5}},
+	} {
+		var p oj.Parser
+		v, err := p.ParseReader(iotest.OneByteReader(strings.NewReader(d.src)))
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.expect, v, d.src)
+	}
+	var p oj.Parser
+	_, err := p.ParseReader(iotest.OneByteReader(strings.NewReader("[1.]")))
+	tt.NotNil(t, err)
+	_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader("1.")))
+	tt.NotNil(t, err)
+}
+
 func TestParserParseReaderErr(t *testing.T) {
 	var p oj.Parser
 	_, err := p.ParseReader(iotest.DataErrReader(strings.NewReader("[1,2}")))

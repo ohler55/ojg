@@ -454,6 +454,11 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 			// grammar requires a fraction). "1." and "1.e5" are rejected by
 			// Validate and by encoding/json, so Parse must reject them too.
 			if off+1 >= len(buf) {
+				if !last {
+					// The digit is in the next buffer.
+					p.mode = dotMap
+					continue
+				}
 				return p.newError(off+1, "incomplete JSON")
 			}
 			if buf[off+1] == 'e' || buf[off+1] == 'E' {
