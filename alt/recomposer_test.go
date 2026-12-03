@@ -1125,3 +1125,25 @@ func TestRecomposeTaggedEmbed(t *testing.T) {
 	tt.Nil(t, json.Unmarshal([]byte(`{"in":{"C":3},"C":4,"X":2}`), &jskip))
 	tt.Equal(t, skip, jskip)
 }
+
+func TestRecomposeNullElements(t *testing.T) {
+	var ints []int
+	_, err := alt.Recompose([]any{1, nil, 3}, &ints)
+	tt.Nil(t, err, "Recompose []int")
+	tt.Equal(t, "[1 0 3]", fmt.Sprintf("%v", ints))
+
+	var strs []string
+	_, err = alt.Recompose([]any{nil, "a"}, &strs)
+	tt.Nil(t, err, "Recompose []string")
+	tt.Equal(t, `["" "a"]`, fmt.Sprintf("%q", strs))
+
+	var arr [3]float64
+	_, err = alt.Recompose([]any{1.5, nil, 2.5}, &arr)
+	tt.Nil(t, err, "Recompose [3]float64")
+	tt.Equal(t, "[1.5 0 2.5]", fmt.Sprintf("%v", arr))
+
+	var nested [][]bool
+	_, err = alt.Recompose([]any{[]any{true, nil}}, &nested)
+	tt.Nil(t, err, "Recompose [][]bool")
+	tt.Equal(t, "[[true false]]", fmt.Sprintf("%v", nested))
+}
