@@ -519,6 +519,10 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 }
 
 func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, parent string) {
+	if v == nil && rv.Kind() != reflect.Pointer && rv.Kind() != reflect.Interface {
+		// A null leaves the zero value in place, the same as encoding/json.
+		return
+	}
 	switch rv.Kind() {
 	case reflect.Bool:
 		if s, ok := v.(string); ok && sf != nil && strings.Contains(sf.Tag.Get("json"), ",string") {
