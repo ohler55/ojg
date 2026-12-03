@@ -238,6 +238,31 @@ func TestDiffArrayIgnores2(t *testing.T) {
 	tt.Equal(t, "[[0 b]]", pretty.SEN(diffs))
 }
 
+func TestDiffArrayIgnores3(t *testing.T) {
+	v1 := []any{
+		map[string]any{"a": 1, "x": 1},
+		map[string]any{"a": 2, "x": 2},
+		map[string]any{"a": 3, "y": 3},
+	}
+	v2 := []any{
+		map[string]any{"a": 1, "x": 9},
+		map[string]any{"a": 2, "x": 2},
+		map[string]any{"a": 3, "y": 9},
+	}
+	// The nil-headed ignore applies to every element while the int-headed
+	// ignore applies only to element 2.
+	diffs := alt.Diff(v1, v2, alt.Path{nil, "x"}, alt.Path{2, "y"})
+	tt.Equal(t, 0, len(diffs))
+
+	// Each int-headed ignore applies only to its own index.
+	diffs = alt.Diff(
+		[]any{map[string]any{"x": 1}, map[string]any{"y": 1}},
+		[]any{map[string]any{"x": 9}, map[string]any{"y": 9}},
+		alt.Path{0, "x"}, alt.Path{1, "y"},
+	)
+	tt.Equal(t, 0, len(diffs))
+}
+
 func TestPathString(t *testing.T) {
 	tt.Equal(t, "a[3].b", alt.Path{"a", 3, "b"}.String())
 }
