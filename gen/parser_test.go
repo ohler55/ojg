@@ -430,3 +430,29 @@ func TestParserParseReaderSplitBOM(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, gen.Array{gen.True}, v)
 }
+
+func TestParserDecimalPointValidation(t *testing.T) {
+	for _, src := range []string{"1.", "-0.", "[1.]", "[1.e5]", "[1.E+2]", `{"a":1.}`} {
+		var p gen.Parser
+		_, err := p.Parse([]byte(src))
+		tt.NotNil(t, err, src)
+
+		_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(src)))
+		tt.NotNil(t, err, src)
+	}
+	var p gen.Parser
+	v, err := p.ParseReader(iotest.OneByteReader(strings.NewReader("[1.5, -0.25, 3.14e2]")))
+	tt.Nil(t, err)
+	tt.Equal(t, gen.Array{gen.Float(1.5), gen.Float(-0.25), gen.Float(314)}, v)
+
+	// Force the decimal point onto the last byte of the 4096-byte read buffer.
+	padded := strings.Repeat(" ", 4094) + "1.5"
+	v, err = p.ParseReader(strings.NewReader(padded))
+	tt.Nil(t, err)
+	tt.Equal(t, gen.Float(1.5), v)
+
+	for _, suffix := range []string{"1.", "1.e5"} {
+		_, err = p.ParseReader(strings.NewReader(strings.Repeat(" ", 4094) + suffix))
+		tt.NotNil(t, err, suffix)
+	}
+}

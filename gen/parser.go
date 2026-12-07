@@ -413,6 +413,18 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 				p.mode = dotMap
 				continue
 			}
+			// A decimal point must be followed by at least one digit (RFC 8259 §6).
+			if off+1 >= len(buf) {
+				if !last {
+					// The digit is in the next buffer.
+					p.mode = dotMap
+					continue
+				}
+				return p.newError(off+1, "incomplete JSON")
+			}
+			if digitMap[buf[off+1]] != numDigit {
+				return p.newError(off+1, "invalid number")
+			}
 			for i, b = range buf[off+1:] {
 				if digitMap[b] != numDigit {
 					break

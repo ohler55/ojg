@@ -393,3 +393,31 @@ func TestTokenizerSurrogateReuse(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, "abc\uFFFD", strings.TrimSpace(string(h.buf)))
 }
+
+func TestTokenizerDecimalPointValidation(t *testing.T) {
+	for _, src := range []string{"1.", "-0.", "[1.]", "[1.e5]", "[1.E+2]", `{"a":1.}`} {
+		var h oj.ZeroHandler
+		err := oj.Tokenize([]byte(src), &h)
+		tt.NotNil(t, err, src)
+
+		err = oj.TokenizeLoad(iotest.OneByteReader(strings.NewReader(src)), &h)
+		tt.NotNil(t, err, src)
+	}
+	var h testHandler
+	err := oj.TokenizeLoad(iotest.OneByteReader(strings.NewReader("[1.5, -0.25, 3.14e2]")), &h)
+	tt.Nil(t, err)
+	tt.Equal(t, "[ 1.5 -0.25 314 ] ", string(h.buf))
+
+	// Force the decimal point onto the last byte of the 4096-byte read buffer.
+	h = testHandler{}
+	padded := strings.Repeat(" ", 4094) + "1.5"
+	err = oj.TokenizeLoad(strings.NewReader(padded), &h)
+	tt.Nil(t, err)
+	tt.Equal(t, "1.5 ", string(h.buf))
+
+	for _, suffix := range []string{"1.", "1.e5"} {
+		var zh oj.ZeroHandler
+		err = oj.TokenizeLoad(strings.NewReader(strings.Repeat(" ", 4094)+suffix), &zh)
+		tt.NotNil(t, err, suffix)
+	}
+}
