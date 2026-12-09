@@ -456,3 +456,41 @@ func TestParserDecimalPointValidation(t *testing.T) {
 		tt.NotNil(t, err, suffix)
 	}
 }
+
+func TestParserTruncatedLiteralOrMissingColon(t *testing.T) {
+	// A truncated null, true or false and a key with no colon are errors, as
+	// they are in the oj parser. A truncated literal used to be dropped, and
+	// in an object either one crashed the parser.
+	for _, src := range []string{
+		"nul,1",
+		"[n,1]",
+		"[tru,2]",
+		"[fals,3]",
+		`{"k":nul,"a":1}`,
+		`{"k":tru,"a":1}`,
+		`{"k":fals,"a":1}`,
+		`{"a":{"k":nul,"b":1}}`,
+		`{"a" "b":1}`,
+		`{"x":1,"a""b":2}`,
+	} {
+		for _, reader := range []bool{false, true} {
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Errorf("%q (reader %t): panic %v", src, reader, r)
+					}
+				}()
+				var p gen.Parser
+				var err error
+				if reader {
+					_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(src)))
+				} else {
+					_, err = p.Parse([]byte(src))
+				}
+				if err == nil {
+					t.Errorf("%q (reader %t) did not return an error", src, reader)
+				}
+			}()
+		}
+	}
+}
