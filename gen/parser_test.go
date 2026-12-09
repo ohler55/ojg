@@ -431,6 +431,20 @@ func TestParserParseReaderSplitBOM(t *testing.T) {
 	tt.Equal(t, gen.Array{gen.True}, v)
 }
 
+func TestParserUnclosedContainer(t *testing.T) {
+	for _, src := range []string{"[", "[1,2", "[[]", `{"a":1`, `{"a":{}`, `{"a":[1,{"b":2}`} {
+		var p gen.Parser
+		v, err := p.Parse([]byte(src))
+		tt.NotNil(t, err, src)
+		tt.Equal(t, true, strings.HasPrefix(err.Error(), "incomplete JSON"), src)
+		tt.Nil(t, v, src)
+
+		v, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(src)))
+		tt.NotNil(t, err, src)
+		tt.Nil(t, v, src)
+	}
+}
+
 func TestParserDecimalPointValidation(t *testing.T) {
 	for _, src := range []string{"1.", "-0.", "[1.]", "[1.e5]", "[1.E+2]", `{"a":1.}`} {
 		var p gen.Parser
