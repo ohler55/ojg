@@ -69,6 +69,24 @@ func TestOptionsAppendTimeSecond(t *testing.T) {
 	tt.Equal(t, `-492788927.876543211`, string(buf))
 }
 
+func TestAppendTimeDecimalSeconds(t *testing.T) {
+	opts := ojg.Options{TimeFormat: "second"}
+	for _, test := range []struct {
+		when time.Time
+		want string
+	}{
+		{time.Unix(-1, 750000000), "-0.250000000"},
+		{time.Unix(-1, 0), "-1.000000000"},
+		{time.Unix(0, 0), "0.000000000"},
+		{time.Unix(0, 1), "0.000000001"},
+		{time.Time{}, "-62135596800.000000000"},
+		{time.Date(2500, 1, 1, 0, 0, 0, 123456789, time.UTC), "16725225600.123456789"},
+	} {
+		got := string(opts.AppendTime(nil, test.when, false))
+		tt.Equal(t, test.want, got)
+	}
+}
+
 func TestOptionsDecomposeTime(t *testing.T) {
 	when := time.Date(2021, time.May, 21, 10, 11, 12, 123456789, time.UTC)
 	o := ojg.Options{TimeFormat: "time"}

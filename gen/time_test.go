@@ -35,6 +35,8 @@ func TestTimeString(t *testing.T) {
 	tt.Equal(t, "1586709244.123456789", n.String())
 	n = gen.Time(time.Date(1888, time.April, 12, 16, 34, 04, 123456789, time.UTC))
 	tt.Equal(t, "-2578807555.876543211", n.String())
+	n = gen.Time(time.Unix(-1, 750000000))
+	tt.Equal(t, "-0.250000000", n.String())
 }
 
 func TestTimeSimplify(t *testing.T) {
