@@ -421,3 +421,15 @@ func TestTokenizerDecimalPointValidation(t *testing.T) {
 		tt.NotNil(t, err, suffix)
 	}
 }
+
+func TestTokenizerUnclosedContainer(t *testing.T) {
+	for _, src := range []string{"[", "[1,2", "[[]", `{"a":1`, `{"a":{}`, `{"a":[1,{"b":2}`} {
+		var h oj.ZeroHandler
+		err := oj.TokenizeString(src, &h)
+		tt.NotNil(t, err, src)
+		tt.Equal(t, true, strings.HasPrefix(err.Error(), "incomplete JSON"), src)
+
+		err = oj.TokenizeLoad(iotest.OneByteReader(strings.NewReader(src)), &h)
+		tt.NotNil(t, err, src)
+	}
+}
