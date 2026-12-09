@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/ohler55/ojg/internal/timeconv"
 )
 
 const (
@@ -329,7 +331,7 @@ func (o *Options) DecomposeTime(t time.Time) (v any) {
 	case "", "nano":
 		v = t.UnixNano()
 	case "second":
-		v = float64(t.UnixNano()) / float64(time.Second)
+		v = timeconv.UnixSeconds(t)
 	default:
 		v = t.Format(o.TimeFormat)
 	}
