@@ -74,3 +74,14 @@ func TestGtWrongType2(t *testing.T) {
 	err := p.Execute(root)
 	tt.NotNil(t, err)
 }
+
+func TestGtFirstArgEval(t *testing.T) {
+	root := testPlan(t,
+		`[
+           [set $.asm.a [gt "$.src[2]" 2 1]]
+           [set $.asm.b [gt [size $.src] 3]]
+         ]`,
+		"{src: [1 2 3]}",
+	)
+	tt.Equal(t, "{a:true b:false}", sen.String(root["asm"], &sopt))
+}

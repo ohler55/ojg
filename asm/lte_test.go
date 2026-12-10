@@ -60,3 +60,14 @@ func TestLteWrongType2(t *testing.T) {
 	err := p.Execute(root)
 	tt.NotNil(t, err)
 }
+
+func TestLteFirstArgEval(t *testing.T) {
+	root := testPlan(t,
+		`[
+           [set $.asm.a [lte "$.src[0]" 1 3]]
+           [set $.asm.b [lte [size $.src] 2]]
+         ]`,
+		"{src: [1 2 3]}",
+	)
+	tt.Equal(t, "{a:true b:false}", sen.String(root["asm"], &sopt))
+}
