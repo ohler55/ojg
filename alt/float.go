@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ohler55/ojg/gen"
+	"github.com/ohler55/ojg/internal/timeconv"
 )
 
 // Float convert the value provided to a float64. If conversion is not
@@ -58,18 +59,14 @@ func Float(v any, defaults ...float64) (f float64) {
 				}
 
 			case time.Time:
-				nano := tv.UnixNano()
-				sec := nano / int64(time.Second)
-				f = float64(sec) + float64(nano-sec*int64(time.Second))/float64(time.Second)
+				f = timeconv.UnixSeconds(tv)
 
 			case gen.Int:
 				f = float64(tv)
 			case gen.String:
 				f = Float(string(tv), defaults...)
 			case gen.Time:
-				nano := time.Time(tv).UnixNano()
-				sec := nano / int64(time.Second)
-				f = float64(sec) + float64(nano-sec*int64(time.Second))/float64(time.Second)
+				f = timeconv.UnixSeconds(time.Time(tv))
 
 			case gen.Big:
 				return Float(string(tv), defaults...)
