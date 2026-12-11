@@ -204,6 +204,21 @@ func TestExprBracketStringWithDescentReparses(t *testing.T) {
 	}
 }
 
+func TestExprStringConsecutiveDescents(t *testing.T) {
+	// Each descent is written as one '.', so two descents in a row need
+	// all four dots for String to read back as the same expression.
+	for _, s := range []string{"$....", "$....a", "$....[0]", "$....*", "$[::-1]....[0,1]", "....", "$......", "$....a....b"} {
+		x := jp.MustParseString(s)
+		out := x.String()
+		tt.Equal(t, s, out)
+		y, err := jp.ParseString(out)
+		tt.Nil(t, err)
+		tt.Equal(t, len(x), len(y))
+	}
+	x := jp.MustParseString("$..a")
+	tt.Equal(t, "$..a", x.String())
+}
+
 func TestExprBracketString(t *testing.T) {
 	x := jp.R().C("abc").N(1).C("def")
 	tt.Equal(t, "$['abc'][1]['def']", x.BracketString())
