@@ -222,6 +222,11 @@ func Count(x Expr) *Equation {
 	return &Equation{o: count, left: &Equation{result: x}}
 }
 
+// Value creates and returns an Equation for a value function.
+func Value(x Expr) *Equation {
+	return &Equation{o: value, left: &Equation{result: x}}
+}
+
 // Match creates and returns an Equation for a match function.
 func Match(left, right *Equation) *Equation {
 	return &Equation{o: match, left: left, right: right}
@@ -236,7 +241,7 @@ func Search(left, right *Equation) *Equation {
 func (e *Equation) Append(buf []byte, parens bool) []byte {
 	if e.o != nil {
 		switch e.o.code {
-		case not.code, length.code, count.code, match.code, search.code, group.code:
+		case not.code, length.code, count.code, value.code, match.code, search.code, group.code:
 			parens = false
 		}
 	}
@@ -256,7 +261,7 @@ func (e *Equation) Append(buf []byte, parens bool) []byte {
 			if e.left != nil {
 				buf = e.appendValue(buf, e.left.result)
 			}
-		case length.code, count.code:
+		case length.code, count.code, value.code:
 			buf = append(buf, e.o.name...)
 			buf = append(buf, '(')
 			buf = e.appendValue(buf, e.left.result)

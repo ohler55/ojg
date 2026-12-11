@@ -77,6 +77,9 @@ func TestEquation(t *testing.T) {
 	eq = jp.Count(jp.A().C("xyz"))
 	tt.Equal(t, "count(@.xyz)", eq.String())
 
+	eq = jp.Value(jp.A().C("xyz"))
+	tt.Equal(t, "value(@.xyz)", eq.String())
+
 	eq = jp.Match(jp.Get(jp.A().C("xyz")), jp.ConstString("xy."))
 	tt.Equal(t, "match(@.xyz, 'xy.')", eq.String())
 

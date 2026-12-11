@@ -124,6 +124,9 @@ func TestScriptParse(t *testing.T) {
 		{src: "(count(@.xyz) == 3)", expect: "(count(@.xyz) == 3)"},
 		{src: "(count(7) == 3)", err: "expected a query argument to count at 9 in (count(7) == 3)"},
 		{src: "(count(@.xyz == 3)", err: "expected a query argument to count at 18 in (count(@.xyz == 3)"},
+		{src: "(value(@.xyz) == 3)", expect: "(value(@.xyz) == 3)"},
+		{src: "(length(value(@.*)) > 1)", expect: "(length(value(@.*)) > 1)"},
+		{src: "(value(7) == 3)", err: "expected a query argument to value at 9 in (value(7) == 3)"},
 		{src: "(coun(@.xyz) == 3)", err: "'coun' is not a value or function at 2 in (coun(@.xyz) == 3)"},
 
 		{src: "(match(@.x, 'xy.'))", expect: "(match(@.x, 'xy.'))"},
@@ -425,6 +428,13 @@ func TestScriptEval(t *testing.T) {
 		{src: "(count(@.x[*]) == 2)", value: map[string]any{"x": []any{1, 2, 3}}, noMatch: true},
 		{src: "(count(@.x) == 1)", value: map[string]any{"x": "abc"}},
 		{src: "(count(@.x.*) == 3)", value: map[string]any{"x": map[string]any{"a": 1, "b": 2, "c": 3}}},
+
+		{src: "(value(@.x.*) == 3)", value: map[string]any{"x": map[string]any{"a": 3}}},
+		{src: "(value(@.x.*) == 3)", value: map[string]any{"x": map[string]any{"a": 3, "b": 3}}, noMatch: true},
+		{src: "(value(@.x.*) == Nothing)", value: map[string]any{"x": map[string]any{"a": 3, "b": 3}}},
+		{src: "(value(@.x.*) == Nothing)", value: map[string]any{"x": map[string]any{}}},
+		{src: "(value(@..y) == 'abc')", value: map[string]any{"x": map[string]any{"y": "abc"}}},
+		{src: "(length(value(@.x[*])) == 3)", value: map[string]any{"x": []any{"abc"}}},
 
 		{src: "(match(@.x, 'ab.'))", value: map[string]any{"x": "abc"}},
 		{src: "(match(@.x, 'ab'))", value: map[string]any{"x": "abc"}, noMatch: true},
