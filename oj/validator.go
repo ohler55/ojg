@@ -32,6 +32,11 @@ type Validator struct {
 	// OnlyOne returns an error if more than one JSON is in the string or
 	// stream.
 	OnlyOne bool
+
+	// started is set once a byte other than whitespace has been read. A
+	// buffer with no such byte, such as an empty or whitespace only buffer,
+	// does not hold a JSON value.
+	started bool
 }
 
 // Validate a JSON encoded byte slice.
@@ -44,6 +49,7 @@ func (p *Validator) Validate(buf []byte) (err error) {
 	p.noff = -1
 	p.line = 1
 	p.mode = valueMap
+	p.started = false
 	// Skip BOM if present.
 	if 3 < len(buf) && buf[0] == 0xEF {
 		if buf[1] == 0xBB && buf[2] == 0xBF {
@@ -67,6 +73,7 @@ func (p *Validator) ValidateReader(r io.Reader) error {
 	p.noff = -1
 	p.line = 1
 	p.mode = valueMap
+	p.started = false
 	buf := make([]byte, readBufSize)
 	eof := false
 	cnt, err := ojg.ReadBOMStart(r, buf)
@@ -114,6 +121,11 @@ func (p *Validator) validateBuffer(buf []byte, last bool) error {
 	var i int
 	var off int
 	depth := len(p.stack)
+	// Done once per buffer instead of once per byte: a buffer that holds only
+	// whitespace does not hold a value.
+	if !p.started && 0 < len(bytes.TrimLeft(buf, " \t\n\r")) {
+		p.started = true
+	}
 	for off = 0; off < len(buf); off++ {
 		b = buf[off]
 		switch p.mode[b] {
@@ -331,7 +343,9 @@ func (p *Validator) validateBuffer(buf []byte, last bool) error {
 			}
 		}
 	}
-	if last && (0 < len(p.stack) || len(p.mode) == 256) { // valid finishing maps are one byte longer
+	// A valid finishing map is one byte longer than the maps that expect a
+	// value, and the buffer has to hold at least one value.
+	if last && (0 < len(p.stack) || len(p.mode) == 256 || !p.started) {
 		return p.newError(off, "incomplete JSON")
 	}
 	return nil

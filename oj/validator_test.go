@@ -75,6 +75,12 @@ func TestValidatorValidateString(t *testing.T) {
 
 		{src: "null {}"},
 
+		// A buffer that holds no value at all is not valid JSON.
+		{src: "", expect: "incomplete JSON at 1:1"},
+		{src: " ", expect: "incomplete JSON at 1:2"},
+		{src: "\n", expect: "incomplete JSON at 2:1"},
+		{src: "\t \n ", expect: "incomplete JSON at 2:2"},
+
 		{src: "{}}", expect: "unexpected object close at 1:3"},
 		{src: "{ \n", expect: "incomplete JSON at 2:1"},
 		// Unclosed containers are incomplete even when the scanner is in a
