@@ -34,6 +34,15 @@ func (x Expr) Append(buf []byte, brackets ...bool) []byte {
 		}
 		start := len(buf)
 		buf = frag.Append(buf, bracket, i == 0)
+		// A descent writes only one '.', so a descent right after another
+		// descent needs the second one to read back as its own descent.
+		if !bracket && 0 < i {
+			if _, ok := frag.(Descent); ok {
+				if _, ok := x[i-1].(Descent); ok {
+					buf = append(buf, '.')
+				}
+			}
+		}
 		// A descent only writes one '.', so a fragment in brackets right
 		// after it needs the second one to read back as a descent.
 		if !bracket && 0 < i && start < len(buf) && buf[start] == '[' {
