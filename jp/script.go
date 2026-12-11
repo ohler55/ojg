@@ -44,6 +44,7 @@ var (
 	// functions
 	length = &op{prec: 0, code: 'L', name: "length", cnt: 1}
 	count  = &op{prec: 0, code: 'C', name: "count", cnt: 1, getLeft: true}
+	value  = &op{prec: 0, code: 'V', name: "value", cnt: 1, getLeft: true}
 	match  = &op{prec: 0, code: 'M', name: "match", cnt: 2}
 	search = &op{prec: 0, code: 'S', name: "search", cnt: 2}
 
@@ -74,6 +75,7 @@ var (
 
 		length.name: length,
 		count.name:  count,
+		value.name:  value,
 		match.name:  match,
 		search.name: search,
 	}
@@ -862,6 +864,13 @@ func evalStack(sstack []any) []any {
 			if nl, ok := left.([]any); ok {
 				sstack[i] = int64(len(nl))
 			}
+		case value.code:
+			// The value of a node list with exactly one node, otherwise
+			// Nothing (RFC 9535 section 2.4.8).
+			sstack[i] = Nothing
+			if nl, ok := left.([]any); ok && len(nl) == 1 {
+				sstack[i] = &got{value: normalize(nl[0])}
+			}
 		case match.code:
 			sstack[i] = Nothing
 			if ls, ok := left.(string); ok {
@@ -929,7 +938,7 @@ func (s *Script) appendOp(o *op, left, right any) (pb *precBuf) {
 		pb.buf = s.appendValue(pb.buf, left, o.prec)
 	case group.code:
 		pb.buf = s.appendValue(pb.buf, left, o.prec)
-	case length.code, count.code:
+	case length.code, count.code, value.code:
 		pb.buf = append(pb.buf, o.name...)
 		pb.buf = append(pb.buf, '(')
 		pb.buf = s.appendValue(pb.buf, left, o.prec)
@@ -1026,6 +1035,7 @@ var builtInNames = map[string]bool{
 	"exists": true,
 	"length": true,
 	"count":  true,
+	"value":  true,
 	"match":  true,
 	"search": true,
 	"true":   true,

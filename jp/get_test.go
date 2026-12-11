@@ -61,6 +61,10 @@ var (
 			data: map[string]any{"a": []any{1, 2}, "items": []any{map[string]any{"b": 1}, map[string]any{"b": 2}}}},
 		{path: "$.items[?count($.a[*]) == 1].b", expect: []any{},
 			data: map[string]any{"a": []any{1, 2}, "items": []any{map[string]any{"a": []any{9}, "b": 1}}}},
+		{path: "$.items[?@.b == value($.want)].c", expect: []any{2},
+			data: map[string]any{"want": "y", "items": []any{map[string]any{"b": "x", "c": 1}, map[string]any{"b": "y", "c": 2}}}},
+		{path: "$.items[?@.b == value($..want)].c", expect: []any{},
+			data: map[string]any{"want": "y", "more": map[string]any{"want": "y"}, "items": []any{map[string]any{"b": "y", "c": 2}}}},
 		{path: "$[?(1==1)]", expect: []any{1, 2, 3}, data: []any{1, 2, 3}},
 		{
 			path:   "$.*[*].a",

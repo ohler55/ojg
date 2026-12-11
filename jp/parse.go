@@ -714,7 +714,7 @@ func (p *parser) checkTest(e *Equation) {
 		p.checkTest(e.right)
 	case not, group:
 		p.checkTest(e.left)
-	case length, count:
+	case length, count, value:
 		p.raise("%s must be used in a comparison", e.o.name)
 	case eq, neq, lt, gt, lte, gte:
 		for _, side := range [2]*Equation{e.left, e.right} {
@@ -827,9 +827,9 @@ func (p *parser) readOpArgs(o *op) (eq *Equation) {
 	p.pos++
 	eq.left = p.readEq()
 	switch o {
-	case count:
+	case count, value:
 		if _, ok := eq.left.result.(Expr); !ok {
-			p.raise("expected a query argument to count")
+			p.raise("expected a query argument to %s", o.name)
 		}
 	case length, match, search:
 		if x, ok := eq.left.result.(Expr); ok && !x.Normal() {
