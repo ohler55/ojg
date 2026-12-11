@@ -500,6 +500,41 @@ func TestScriptEval(t *testing.T) {
 	}
 }
 
+func TestScriptEvalPedanticRegex(t *testing.T) {
+	jp.PedanticRegex = true
+	defer func() { jp.PedanticRegex = false }()
+
+	for i, d := range []edata{
+		// I-Regexp has no anchors, so ^ and $ match themselves (RFC 9485).
+		{src: "(match(@.x, '^ab'))", value: map[string]any{"x": "^ab"}},
+		{src: "(match(@.x, '^ab'))", value: map[string]any{"x": "ab"}, noMatch: true},
+		{src: "(match(@.x, 'ab$'))", value: map[string]any{"x": "ab$"}},
+		{src: "(match(@.x, 'ab$'))", value: map[string]any{"x": "ab"}, noMatch: true},
+		{src: "(match(@.x, 'a^b'))", value: map[string]any{"x": "a^b"}},
+		{src: "(match(@.x, '^ab|cd$'))", value: map[string]any{"x": "cd$"}},
+		{src: "(match(@.x, '^ab|cd$'))", value: map[string]any{"x": "cd"}, noMatch: true},
+		{src: "(match(@.x, '[^a]b'))", value: map[string]any{"x": "cb"}},
+		{src: "(match(@.x, '[^a]b'))", value: map[string]any{"x": "ab"}, noMatch: true},
+		{src: `(match(@.x, '\\^b'))`, value: map[string]any{"x": "^b"}},
+		{src: "(search(@.x, '^b'))", value: map[string]any{"x": "a^bc"}},
+		{src: "(search(@.x, '^b'))", value: map[string]any{"x": "bc"}, noMatch: true},
+		{src: "(search(@.x, 'b$'))", value: map[string]any{"x": "ab$c"}},
+		{src: "(search(@.x, 'b$'))", value: map[string]any{"x": "ab"}, noMatch: true},
+		{src: "(search(@.x, '[$]'))", value: map[string]any{"x": "a$"}},
+		// the =~ operator takes a Go regexp
+		{src: "(@.x =~ /^ab$/)", value: map[string]any{"x": "ab"}},
+	} {
+		s, err := jp.NewScript(d.src)
+		tt.Nil(t, err, i)
+		result, _ := s.Eval([]any{}, []any{d.value}).([]any)
+		if d.noMatch {
+			tt.Equal(t, 0, len(result), "%s in %s", d.src, sen.String(d.value))
+		} else {
+			tt.Equal(t, 1, len(result), "%s in %s", d.src, sen.String(d.value))
+		}
+	}
+}
+
 func TestScriptInspect(t *testing.T) {
 	type idata struct {
 		src    string

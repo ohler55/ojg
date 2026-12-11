@@ -83,6 +83,11 @@ var (
 	// as [?(@.x == Nothing)] this indicates there was no value as @.x. It is
 	// the same as [?(@.x has false)] or [?(@.x exists false)].
 	Nothing = nothing(0)
+
+	// PedanticRegex if true makes match() and search() read a ^ or $ outside
+	// a bracket class as an ordinary character, as an I-Regexp pattern (RFC
+	// 9485) does. By default they are anchors, as in a Go regexp.
+	PedanticRegex = false
 )
 
 type op struct {
@@ -572,6 +577,37 @@ func dotNotCR(pattern, value string) string {
 	return string(buf)
 }
 
+// literalAnchors returns pattern with every ^ and $ outside a bracket class
+// escaped when PedanticRegex is set. I-Regexp (RFC 9485) has no anchors, so
+// there a ^ or $ stands for itself, while Go would read it as the start or end
+// of the text. A pattern holding a form that the scan below does not follow is
+// returned as written, as in dotNotCR.
+func literalAnchors(pattern string) string {
+	if !PedanticRegex || !strings.ContainsAny(pattern, "^$") {
+		return pattern
+	}
+	for _, form := range []string{"(?", `\Q`, "[:", "[]", "[^]"} {
+		if strings.Contains(pattern, form) {
+			return pattern
+		}
+	}
+	buf := make([]byte, 0, len(pattern)+8)
+	class := false
+	for i := 0; i < len(pattern); i++ {
+		switch c := pattern[i]; {
+		case (c == '^' || c == '$') && !class:
+			buf = append(buf, '\\')
+		case c == '\\' && i+1 < len(pattern):
+			buf = append(buf, c)
+			i++
+		case c == '[' || c == ']':
+			class = c == '['
+		}
+		buf = append(buf, pattern[i])
+	}
+	return string(buf)
+}
+
 func evalStack(sstack []any) []any {
 	for i := len(sstack) - 1; 0 <= i; i-- {
 		o, _ := sstack[i].(*op)
@@ -875,7 +911,7 @@ func evalStack(sstack []any) []any {
 			sstack[i] = Nothing
 			if ls, ok := left.(string); ok {
 				if rs, ok := right.(string); ok {
-					rs = dotNotCR(rs, ls)
+					rs = dotNotCR(literalAnchors(rs), ls)
 					// Parse the pattern alone first, since a pattern such as
 					// "a)(b" is only valid once wrapped in the group.
 					if _, err := syntax.Parse(rs, syntax.Perl); err == nil {
@@ -889,7 +925,7 @@ func evalStack(sstack []any) []any {
 			sstack[i] = Nothing
 			if ls, ok := left.(string); ok {
 				if rs, ok := right.(string); ok {
-					if rx, err := regexp.Compile(dotNotCR(rs, ls)); err == nil {
+					if rx, err := regexp.Compile(dotNotCR(literalAnchors(rs), ls)); err == nil {
 						sstack[i] = rx.MatchString(ls)
 					}
 				}
