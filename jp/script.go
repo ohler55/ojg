@@ -81,6 +81,11 @@ var (
 	// as [?(@.x == Nothing)] this indicates there was no value as @.x. It is
 	// the same as [?(@.x has false)] or [?(@.x exists false)].
 	Nothing = nothing(0)
+
+	// PedanticRegex if true makes match() and search() read a ^ or $ outside
+	// a bracket class as an ordinary character, as an I-Regexp pattern (RFC
+	// 9485) does. By default they are anchors, as in a Go regexp.
+	PedanticRegex = false
 )
 
 type op struct {
@@ -571,12 +576,12 @@ func dotNotCR(pattern, value string) string {
 }
 
 // literalAnchors returns pattern with every ^ and $ outside a bracket class
-// escaped. I-Regexp (RFC 9485) has no anchors, so in match() and search() a
-// ^ or $ stands for itself, while Go would read it as the start or end of
-// the text. A pattern holding a form that the scan below does not follow is
+// escaped when PedanticRegex is set. I-Regexp (RFC 9485) has no anchors, so
+// there a ^ or $ stands for itself, while Go would read it as the start or end
+// of the text. A pattern holding a form that the scan below does not follow is
 // returned as written, as in dotNotCR.
 func literalAnchors(pattern string) string {
-	if strings.IndexAny(pattern, "^$") < 0 {
+	if !PedanticRegex || strings.IndexAny(pattern, "^$") < 0 {
 		return pattern
 	}
 	for _, form := range []string{"(?", `\Q`, "[:", "[]", "[^]"} {
