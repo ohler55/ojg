@@ -581,7 +581,7 @@ func dotNotCR(pattern, value string) string {
 // of the text. A pattern holding a form that the scan below does not follow is
 // returned as written, as in dotNotCR.
 func literalAnchors(pattern string) string {
-	if !PedanticRegex || strings.IndexAny(pattern, "^$") < 0 {
+	if !PedanticRegex || !strings.ContainsAny(pattern, "^$") {
 		return pattern
 	}
 	for _, form := range []string{"(?", `\Q`, "[:", "[]", "[^]"} {
