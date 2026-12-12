@@ -54,3 +54,22 @@ func TestQuotientZero(t *testing.T) {
 	err := p.Execute(map[string]any{})
 	tt.NotNil(t, err)
 }
+
+func TestQuotientFloatZero(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		numerator any
+		divisor   any
+	}{
+		{name: "integer divisor", numerator: 1.0, divisor: 0},
+		{name: "float divisor", numerator: 1, divisor: 0.0},
+		{name: "both floats", numerator: 0.0, divisor: 0.0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := asm.NewPlan([]any{"quotient", tc.numerator, tc.divisor})
+			if err := p.Execute(map[string]any{}); err == nil {
+				t.Error("quotient succeeded, want a divide-by-zero error")
+			}
+		})
+	}
+}
