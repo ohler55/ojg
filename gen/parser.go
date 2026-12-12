@@ -336,7 +336,6 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 					break
 				}
 				if BigLimit <= p.num.I {
-					p.num.FillBig()
 					p.num.AddDigit(b)
 					break
 				}

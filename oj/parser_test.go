@@ -50,7 +50,8 @@ func TestParserParseString(t *testing.T) {
 		{src: "12.3e-05", value: 12.3e-5},
 		{src: "12.3e+5\n", value: 12.3e+5},
 		{src: `12345678901234567890`, value: "12345678901234567890"},
-		{src: `9223372036854775807`, value: "9223372036854775807"},   // max int
+		{src: `9223372036854775800`, value: 9223372036854775800},
+		{src: `9223372036854775807`, value: 9223372036854775807},     // max int
 		{src: `9223372036854775808`, value: "9223372036854775808"},   // max int + 1
 		{src: `-9223372036854775807`, value: -9223372036854775807},   // min int + 1
 		{src: `-9223372036854775808`, value: -9223372036854775808},   // min int
@@ -393,6 +394,27 @@ func TestParserParseReaderSplitDecimal(t *testing.T) {
 	tt.NotNil(t, err)
 	_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader("1.")))
 	tt.NotNil(t, err)
+}
+
+func TestParserParseReaderSplitMaxInt(t *testing.T) {
+	// An integer that fits an int64 is an int64 however the reads split it.
+	for _, d := range []struct {
+		src    string
+		expect any
+	}{
+		{src: "9223372036854775800", expect: int64(9223372036854775800)},
+		{src: "9223372036854775807", expect: int64(9223372036854775807)},
+		{src: "[9223372036854775807]", expect: []any{int64(9223372036854775807)}},
+		{src: "9223372036854775808", expect: json.Number("9223372036854775808")},
+	} {
+		var p oj.Parser
+		whole, err := p.Parse([]byte(d.src))
+		tt.Nil(t, err, d.src)
+		split, err := p.ParseReader(iotest.OneByteReader(strings.NewReader(d.src)))
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.expect, whole, d.src)
+		tt.Equal(t, d.expect, split, d.src)
+	}
 }
 
 func TestParserParseReaderErr(t *testing.T) {
