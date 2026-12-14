@@ -433,3 +433,83 @@ func TestTokenizerUnclosedContainer(t *testing.T) {
 		tt.NotNil(t, err, src)
 	}
 }
+
+func TestTokenizerCommaAfterTopLevelValue(t *testing.T) {
+	// A comma right after a top level number started another value, so
+	// with OnlyOne set two values were tokenized with no error.
+	parsers := []struct {
+		name  string
+		parse func(t *oj.Tokenizer, src string, h *testHandler) error
+	}{
+		{"Parse", func(t *oj.Tokenizer, src string, h *testHandler) error {
+			return t.Parse([]byte(src), h)
+		}},
+		{"Load", func(t *oj.Tokenizer, src string, h *testHandler) error {
+			return t.Load(iotest.OneByteReader(strings.NewReader(src)), h)
+		}},
+	}
+	for _, d := range []struct {
+		src    string
+		expect string
+		value  string
+	}{
+		{src: `1,2`, expect: "unexpected comma at 1:2"},
+		{src: `0,1`, expect: "unexpected comma at 1:2"},
+		{src: `-1,2`, expect: "unexpected comma at 1:3"},
+		{src: `1.5,2`, expect: "unexpected comma at 1:4"},
+		{src: `1e2,3`, expect: "unexpected comma at 1:4"},
+		{src: `1,"a"`, expect: "unexpected comma at 1:2"},
+		{src: `1,true`, expect: "unexpected comma at 1:2"},
+		{src: `1,null`, expect: "unexpected comma at 1:2"},
+		{src: `1,[]`, expect: "unexpected comma at 1:2"},
+		{src: `1,{}`, expect: "unexpected comma at 1:2"},
+		{src: `0,`, expect: "unexpected comma at 1:2"},
+		{src: `1,`, expect: "unexpected comma at 1:2"},
+		{src: `[1,2]`, value: "[ 1 2 ] "},
+		{src: `{"a":1,"b":2}`, value: "{ a: 1 b: 2 } "},
+		{src: `1`, value: "1 "},
+		{src: `{"a":[1,{"b":2},3]}`, value: "{ a: [ 1 { b: 2 } 3 ] } "},
+	} {
+		for _, pf := range parsers {
+			var toker oj.Tokenizer
+			toker.OnlyOne = true
+			h := testHandler{}
+			err := pf.parse(&toker, d.src, &h)
+			switch {
+			case 0 < len(d.expect):
+				if err == nil {
+					t.Errorf("%q (%s): expected an error, got %q", d.src, pf.name, string(h.buf))
+				}
+				// The column of an error from a reader is relative to its
+				// last read, so for a reader only the message is checked.
+				switch {
+				case err != nil && pf.name == "Load":
+					if !strings.HasPrefix(err.Error(), "unexpected comma") {
+						t.Errorf("%q (%s): unexpected error %q", d.src, pf.name, err.Error())
+					}
+				case err != nil && d.expect != err.Error():
+					t.Errorf("%q (%s): expected %q, got %q", d.src, pf.name, d.expect, err.Error())
+				}
+			default:
+				tt.Nil(t, err, "%s (%s)", d.src, pf.name)
+				tt.Equal(t, d.value, string(h.buf), "%s (%s)", d.src, pf.name)
+			}
+		}
+	}
+	// Without OnlyOne a stream of values is parsed and a top level comma
+	// is not an error.
+	for _, d := range []struct {
+		src   string
+		value string
+	}{
+		{src: `1,2`, value: "1 2 "},
+		{src: `1 2`, value: "1 2 "},
+		{src: `[1,2] [3]`, value: "[ 1 2 ] [ 3 ] "},
+	} {
+		var toker oj.Tokenizer
+		h := testHandler{}
+		err := toker.Parse([]byte(d.src), &h)
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.value, string(h.buf), d.src)
+	}
+}
