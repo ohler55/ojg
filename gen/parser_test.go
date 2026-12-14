@@ -195,6 +195,24 @@ func TestParseString(t *testing.T) {
 	}
 }
 
+func TestParserEndOfInputErrorColumn(t *testing.T) {
+	// An input that ends with a newline has its end at column 1 of the
+	// next line.
+	for _, d := range []struct{ src, expect string }{
+		{"{\n  \"a\":\n", "incomplete JSON at 3:1"},
+		{"[\n    1,\n", "incomplete JSON at 3:1"},
+		{"[\n  [\n", "incomplete JSON at 3:1"},
+		{"[\"abc\",\n", "incomplete JSON at 2:1"},
+		{"[\n 1\n", "incomplete JSON at 3:1"},
+	} {
+		var p gen.Parser
+		_, err := p.Parse([]byte(d.src))
+		if err == nil || err.Error() != d.expect {
+			t.Errorf("Parse %q: expected %q, got %v", d.src, d.expect, err)
+		}
+	}
+}
+
 func TestParseCallback(t *testing.T) {
 	var results []byte
 	cb := func(n gen.Node) {

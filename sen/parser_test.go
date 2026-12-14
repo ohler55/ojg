@@ -10,6 +10,7 @@ import (
 	"testing/iotest"
 
 	"github.com/ohler55/ojg"
+	"github.com/ohler55/ojg/oj"
 	"github.com/ohler55/ojg/sen"
 	"github.com/ohler55/ojg/tt"
 )
@@ -479,6 +480,29 @@ func TestParserParseReaderErr(t *testing.T) {
 	r := tt.ShortReader{Max: 5000, Content: []byte("[ 123" + strings.Repeat(",  123", 120) + "]")}
 	_, err = p.ParseReader(&r)
 	tt.NotNil(t, err)
+}
+
+func TestParserEndOfInputErrorColumn(t *testing.T) {
+	// An input that ends with a newline has its end at column 1 of the
+	// next line.
+	for _, d := range []struct{ src, expect string }{
+		{"{\n  \"a\":\n", "not closed at 3:1"},
+		{"[\n    1,\n", "not closed at 3:1"},
+		{"[\n  [\n", "not closed at 3:1"},
+		{"[\"abc\",\n", "not closed at 2:1"},
+		{"[\n 1\n", "not closed at 3:1"},
+	} {
+		var p sen.Parser
+		_, err := p.Parse([]byte(d.src))
+		if err == nil || err.Error() != d.expect {
+			t.Errorf("Parse %q: expected %q, got %v", d.src, d.expect, err)
+		}
+		var toker sen.Tokenizer
+		err = toker.Parse([]byte(d.src), &oj.ZeroHandler{})
+		if err == nil || err.Error() != d.expect {
+			t.Errorf("Tokenizer %q: expected %q, got %v", d.src, d.expect, err)
+		}
+	}
 }
 
 func TestParserParseChan(t *testing.T) {
