@@ -138,6 +138,7 @@ func (t *Tokenizer) Load(r io.Reader, handler oj.TokenHandler) (err error) {
 		} else {
 			t.tokenizeBuffer(buf, eof)
 		}
+		t.noff -= len(buf) - skip
 		skip = 0
 		if eof {
 			break

@@ -248,10 +248,10 @@ func TestParserParseReader(t *testing.T) {
 		{src: strings.Repeat(" ", 4093) + "[abc// comment\n]", value: []any{"abc"}},
 		{src: strings.Repeat(" ", 4093) + "[abc{x:1}]", value: []any{"abc", map[string]any{"x": 1}}},
 
-		{src: strings.Repeat(" ", 4094) + "abc#", expect: "unexpected character '#' at 1:2"},
+		{src: strings.Repeat(" ", 4094) + "abc#", expect: "unexpected character '#' at 1:4098"},
 		{src: strings.Repeat(" ", 4094) + "hello\n #", expect: "extra characters after close, '#' at 2:2"},
-		{src: strings.Repeat(" ", 4094) + "hello]", expect: "unexpected array close at 1:4"},
-		{src: strings.Repeat(" ", 4094) + "hello}", expect: "unexpected object close at 1:4"},
+		{src: strings.Repeat(" ", 4094) + "hello]", expect: "unexpected array close at 1:4100"},
+		{src: strings.Repeat(" ", 4094) + "hello}", expect: "unexpected object close at 1:4100"},
 		{src: strings.Repeat(" ", 4095) + `"x"`, value: "x"},
 		{src: strings.Repeat(" ", 4089) + `"\ud83d\ude00"`, value: "\U0001F600"},
 		{src: strings.Repeat(" ", 4086) + `"\ud83d\ude00"`, value: "\U0001F600"},
@@ -270,6 +270,37 @@ func TestParserParseReader(t *testing.T) {
 		} else {
 			tt.Nil(t, err, d.src)
 			tt.Equal(t, d.value, v, i, ": ", d.src)
+		}
+	}
+}
+
+func TestParserParseReaderErrorPosition(t *testing.T) {
+	// The read buffer is 4096 bytes. The column of an error must also count
+	// the bytes of earlier reads, as Parse does.
+	pad := strings.Repeat(" ", 5000)
+	for i, d := range []rdata{
+		{src: "[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[\n" + pad + "}", expect: "unexpected object close at 2:5001"},
+		{src: "[" + pad[:4000] + "\n" + pad[:200] + "}", expect: "unexpected object close at 2:201"},
+		{src: "\xef\xbb\xbf[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[" + pad + "1.x]", expect: "invalid number at 1:5004"},
+		{src: "[" + pad, expect: "not closed at 1:5002"},
+		{src: "[\n }", expect: "unexpected object close at 2:2"},
+	} {
+		for _, mode := range []string{"Parse", "ParseReader", "ParseReader one byte"} {
+			var p sen.Parser
+			var err error
+			switch mode {
+			case "Parse":
+				_, err = p.Parse([]byte(d.src))
+			case "ParseReader":
+				_, err = p.ParseReader(strings.NewReader(d.src))
+			default:
+				_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(d.src)))
+			}
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("%d %s: expected %q, got %v", i, mode, d.expect, err)
+			}
 		}
 	}
 }

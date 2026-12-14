@@ -244,3 +244,34 @@ func TestValidatorValidateReaderErr(t *testing.T) {
 	err = v.ValidateReader(&r)
 	tt.NotNil(t, err)
 }
+
+func TestValidatorValidateReaderErrorPosition(t *testing.T) {
+	// The read buffer is 4096 bytes. The column of an error must also count
+	// the bytes of earlier reads, but not a BOM, as Validate does.
+	pad := strings.Repeat(" ", 5000)
+	for i, d := range []data{
+		{src: "[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[\n" + pad + "}", expect: "unexpected object close at 2:5001"},
+		{src: "[" + pad[:4000] + "\n" + pad[:200] + "}", expect: "unexpected object close at 2:201"},
+		{src: "\xef\xbb\xbf[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "\xef\xbb\xbf[" + pad + "1.x]", expect: "invalid number at 1:5004"},
+		{src: "\xef\xbb\xbf[" + pad, expect: "incomplete JSON at 1:5002"},
+		{src: "[\n }", expect: "unexpected object close at 2:2"},
+	} {
+		for _, mode := range []string{"Validate", "ValidateReader", "ValidateReader one byte"} {
+			var v oj.Validator
+			var err error
+			switch mode {
+			case "Validate":
+				err = v.Validate([]byte(d.src))
+			case "ValidateReader":
+				err = v.ValidateReader(strings.NewReader(d.src))
+			default:
+				err = v.ValidateReader(iotest.OneByteReader(strings.NewReader(d.src)))
+			}
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("%d %s: expected %q, got %v", i, mode, d.expect, err)
+			}
+		}
+	}
+}
