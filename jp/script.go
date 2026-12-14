@@ -255,6 +255,7 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 		data = da
 	}
 	sstack := make([]any, len(s.template))
+	var last scriptRegexp
 	var v any
 
 	for vi := dlen - 1; 0 <= vi; vi-- {
@@ -347,7 +348,7 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 				}
 			}
 			for mi := 0; mi < max; mi++ {
-				xstack := evalStack(expandStack(sstack, mi))
+				xstack := evalStack(expandStack(sstack, mi), &last)
 				if _, match = xstack[0].(*got); !match {
 					match, _ = xstack[0].(bool)
 				}
@@ -356,7 +357,7 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 				}
 			}
 		} else {
-			sstack = evalStack(sstack)
+			sstack = evalStack(sstack, &last)
 			if _, match = sstack[0].(*got); !match {
 				match, _ = sstack[0].(bool)
 			}
@@ -608,7 +609,35 @@ func literalAnchors(pattern string) string {
 	return string(buf)
 }
 
-func evalStack(sstack []any) []any {
+// Keep only the last pattern for this evaluation. Patterns can come from
+// the data, so retaining every distinct pattern could grow with the input.
+type scriptRegexp struct {
+	pattern string
+	full    bool
+	re      *regexp.Regexp
+}
+
+func (last *scriptRegexp) compile(pattern string, full bool) *regexp.Regexp {
+	if last.re != nil && last.pattern == pattern && last.full == full {
+		return last.re
+	}
+	src := pattern
+	if full {
+		// A pattern such as "a)(b" is only valid once wrapped in the group.
+		if _, err := syntax.Parse(pattern, syntax.Perl); err != nil {
+			return nil
+		}
+		src = "^(?:" + pattern + ")$"
+	}
+	re, err := regexp.Compile(src)
+	if err != nil {
+		return nil
+	}
+	*last = scriptRegexp{pattern: pattern, full: full, re: re}
+	return re
+}
+
+func evalStack(sstack []any, last *scriptRegexp) []any {
 	for i := len(sstack) - 1; 0 <= i; i-- {
 		o, _ := sstack[i].(*op)
 		if o == nil {
@@ -879,7 +908,7 @@ func evalStack(sstack []any) []any {
 			}
 			switch tr := right.(type) {
 			case string:
-				if rx, err := regexp.Compile(tr); err == nil {
+				if rx := last.compile(tr, false); rx != nil {
 					sstack[i] = rx.MatchString(ls)
 				}
 			case *regexp.Regexp:
@@ -907,25 +936,12 @@ func evalStack(sstack []any) []any {
 			if nl, ok := left.([]any); ok && len(nl) == 1 {
 				sstack[i] = &got{value: normalize(nl[0])}
 			}
-		case match.code:
+		case match.code, search.code:
 			sstack[i] = Nothing
 			if ls, ok := left.(string); ok {
 				if rs, ok := right.(string); ok {
 					rs = dotNotCR(literalAnchors(rs), ls)
-					// Parse the pattern alone first, since a pattern such as
-					// "a)(b" is only valid once wrapped in the group.
-					if _, err := syntax.Parse(rs, syntax.Perl); err == nil {
-						if rx, err := regexp.Compile("^(?:" + rs + ")$"); err == nil {
-							sstack[i] = rx.MatchString(ls)
-						}
-					}
-				}
-			}
-		case search.code:
-			sstack[i] = Nothing
-			if ls, ok := left.(string); ok {
-				if rs, ok := right.(string); ok {
-					if rx, err := regexp.Compile(dotNotCR(literalAnchors(rs), ls)); err == nil {
+					if rx := last.compile(rs, o.code == match.code); rx != nil {
 						sstack[i] = rx.MatchString(ls)
 					}
 				}
