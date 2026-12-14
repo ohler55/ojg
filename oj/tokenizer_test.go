@@ -160,6 +160,37 @@ func TestTokenizerLoadMany(t *testing.T) {
 	}
 }
 
+func TestTokenizerLoadErrorPosition(t *testing.T) {
+	// The read buffer is 4096 bytes. The column of an error must also count
+	// the bytes of earlier reads, as Parse does.
+	pad := strings.Repeat(" ", 5000)
+	for i, d := range []data{
+		{src: "[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[\n" + pad + "}", expect: "unexpected object close at 2:5001"},
+		{src: "[" + pad[:4000] + "\n" + pad[:200] + "}", expect: "unexpected object close at 2:201"},
+		{src: "\xef\xbb\xbf[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[" + pad + "1.x]", expect: "invalid number at 1:5004"},
+		{src: "[" + pad, expect: "incomplete JSON at 1:5002"},
+		{src: "[\n }", expect: "unexpected object close at 2:2"},
+	} {
+		for _, mode := range []string{"Parse", "Load", "Load one byte"} {
+			var toker oj.Tokenizer
+			var err error
+			switch mode {
+			case "Parse":
+				err = toker.Parse([]byte(d.src), &oj.ZeroHandler{})
+			case "Load":
+				err = toker.Load(strings.NewReader(d.src), &oj.ZeroHandler{})
+			default:
+				err = toker.Load(iotest.OneByteReader(strings.NewReader(d.src)), &oj.ZeroHandler{})
+			}
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("%d %s: expected %q, got %v", i, mode, d.expect, err)
+			}
+		}
+	}
+}
+
 type tokeTest struct {
 	src    string
 	expect string

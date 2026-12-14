@@ -344,6 +344,37 @@ func TestParserParseReaderMany(t *testing.T) {
 	}
 }
 
+func TestParserParseReaderErrorPosition(t *testing.T) {
+	// The read buffer is 4096 bytes. The column of an error must also count
+	// the bytes of earlier reads, as Parse does.
+	pad := strings.Repeat(" ", 5000)
+	for i, d := range []data{
+		{src: "[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[\n" + pad + "}", expect: "unexpected object close at 2:5001"},
+		{src: "[" + pad[:4000] + "\n" + pad[:200] + "}", expect: "unexpected object close at 2:201"},
+		{src: "\xef\xbb\xbf[" + pad + "}", expect: "unexpected object close at 1:5002"},
+		{src: "[" + pad + "1.x]", expect: "invalid number at 1:5004"},
+		{src: "[" + pad, expect: "incomplete JSON at 1:5002"},
+		{src: "[\n }", expect: "unexpected object close at 2:2"},
+	} {
+		for _, mode := range []string{"Parse", "ParseReader", "ParseReader one byte"} {
+			var p gen.Parser
+			var err error
+			switch mode {
+			case "Parse":
+				_, err = p.Parse([]byte(d.src))
+			case "ParseReader":
+				_, err = p.ParseReader(strings.NewReader(d.src))
+			default:
+				_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(d.src)))
+			}
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("%d %s: expected %q, got %v", i, mode, d.expect, err)
+			}
+		}
+	}
+}
+
 func TestParserParseChan(t *testing.T) {
 	var results []byte
 	rc := make(chan gen.Node, 10)
@@ -544,14 +575,8 @@ func TestParserCloseWhereValueExpected(t *testing.T) {
 				if v != nil {
 					t.Errorf("%q (reader %t): expected a nil value with the error, got %v", d.src, reader, v)
 				}
-				// The column of an error from a reader is relative to its
-				// last read, so for a reader only the message is checked.
-				if reader {
-					if !strings.HasPrefix(err.Error(), "unexpected object close") {
-						t.Errorf("%q (reader): unexpected error %q", d.src, err.Error())
-					}
-				} else if d.expect != err.Error() {
-					t.Errorf("%q: expected %q, got %q", d.src, d.expect, err.Error())
+				if d.expect != err.Error() {
+					t.Errorf("%q (reader %t): expected %q, got %q", d.src, reader, d.expect, err.Error())
 				}
 			case err != nil:
 				t.Errorf("%q (reader %t): unexpected error %q", d.src, reader, err.Error())
