@@ -509,3 +509,55 @@ func TestParserTruncatedLiteralOrMissingColon(t *testing.T) {
 		}
 	}
 }
+
+func TestParserCloseWhereValueExpected(t *testing.T) {
+	// A value is expected after a colon, so an object close there is an
+	// error, as it is in the oj parser. The key used to be dropped with no
+	// error, and in an array the next value was taken as its value.
+	for _, d := range []data{
+		{src: `{"a":}`, expect: "unexpected object close at 1:6"},
+		{src: `{"a": }`, expect: "unexpected object close at 1:7"},
+		{src: `{"a":{"b":}}`, expect: "unexpected object close at 1:11"},
+		{src: `[{"a":}]`, expect: "unexpected object close at 1:7"},
+		{src: `[{"a":},2]`, expect: "unexpected object close at 1:7"},
+		{src: `{"a":1,"b":}`, expect: "unexpected object close at 1:12"},
+		{src: `{"a":{}}`, value: map[string]any{"a": map[string]any{}}},
+		{src: `{"a":[]}`, value: map[string]any{"a": []any{}}},
+		{src: `[1,2]`, value: []any{1, 2}},
+		{src: `{"a":1,"b":2}`, value: map[string]any{"a": 1, "b": 2}},
+	} {
+		for _, reader := range []bool{false, true} {
+			var p gen.Parser
+			var v gen.Node
+			var err error
+			if reader {
+				v, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(d.src)))
+			} else {
+				v, err = p.Parse([]byte(d.src))
+			}
+			switch {
+			case 0 < len(d.expect):
+				if err == nil {
+					t.Errorf("%q (reader %t): expected an error, got %v", d.src, reader, v)
+					continue
+				}
+				if v != nil {
+					t.Errorf("%q (reader %t): expected a nil value with the error, got %v", d.src, reader, v)
+				}
+				// The column of an error from a reader is relative to its
+				// last read, so for a reader only the message is checked.
+				if reader {
+					if !strings.HasPrefix(err.Error(), "unexpected object close") {
+						t.Errorf("%q (reader): unexpected error %q", d.src, err.Error())
+					}
+				} else if d.expect != err.Error() {
+					t.Errorf("%q: expected %q, got %q", d.src, d.expect, err.Error())
+				}
+			case err != nil:
+				t.Errorf("%q (reader %t): unexpected error %q", d.src, reader, err.Error())
+			default:
+				tt.Equal(t, d.value, v, "%s (reader %t)", d.src, reader)
+			}
+		}
+	}
+}
