@@ -57,6 +57,27 @@ func TestScriptBasicEval(t *testing.T) {
 	tt.Equal(t, `[{"a":1,"b":2,"c":3}]`, oj.JSON(stack, &oj.Options{Sort: true}))
 }
 
+func TestScriptRegexpReuse(t *testing.T) {
+	s := jp.MustNewScript("(match(@, 'a.'))")
+	tt.Equal(t, []any{"ab", "ab"}, s.Eval([]any{}, []any{"ab", "a\r", "ab"}))
+
+	s = jp.MustNewScript("(search(@, 'ab') && !match(@, 'ab'))")
+	tt.Equal(t, []any{"abc"}, s.Eval([]any{}, []any{"ab", "abc"}))
+}
+
+func BenchmarkScriptRegexp(b *testing.B) {
+	data := make([]any, 1000)
+	for i := range data {
+		data[i] = "abc123"
+	}
+	s := jp.MustNewScript("(match(@, '[a-z]+[0-9]+'))")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		s.Eval([]any{}, data)
+	}
+}
+
 func TestScriptParse(t *testing.T) {
 	for i, d := range []xdata{
 		{src: "($.x == 'abc')", expect: "($.x == 'abc')"},
