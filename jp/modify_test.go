@@ -136,6 +136,38 @@ func TestExprModifyDescent(t *testing.T) {
 	tt.Equal(t, "{a: {key: 4}}", string(pw.Encode(data)))
 }
 
+func TestExprModifyFilterRoot(t *testing.T) {
+	x := jp.MustParseString("$.a[?(@ == $.x)]")
+	add := func(element any) (any, bool) {
+		if num, ok := element.(int); ok {
+			return num + 10, true
+		}
+		return element, false
+	}
+	data := map[string]any{"x": 2, "a": []any{1, 2, 3}}
+	result, err := x.Modify(data, add)
+	tt.Nil(t, err)
+	tt.Equal(t, "{a: [1 12 3] x: 2}", string(pw.Encode(result)))
+
+	data = map[string]any{"x": 2, "a": []int{1, 2, 3}}
+	result = x.MustModifyOne(data, add)
+	tt.Equal(t, "{a: [1 12 3] x: 2}", string(pw.Encode(result)))
+
+	data = map[string]any{"x": 2, "a": map[string]int{"b": 1, "c": 2}}
+	result = x.MustModify(data, add)
+	tt.Equal(t, "{a: {b: 1 c: 12} x: 2}", string(pw.Encode(result)))
+
+	data = map[string]any{"x": 2, "a": indexedData()}
+	result = x.MustModify(data, add)
+	tt.Equal(t, 12, jp.C("a").N(1).First(result))
+
+	gdata := gen.Object{"x": gen.Int(2), "a": gen.Array{gen.Int(1), gen.Int(2), gen.Int(3)}}
+	result = x.MustModify(gdata, func(element any) (any, bool) {
+		return element.(gen.Int) + 10, true
+	})
+	tt.Equal(t, "{a: [1 12 3] x: 2}", string(pw.Encode(result)))
+}
+
 func keyedData() any {
 	return &keyed{
 		ordered: ordered{
