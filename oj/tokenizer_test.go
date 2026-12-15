@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"github.com/ohler55/ojg/jp"
 	"github.com/ohler55/ojg/oj"
 	"github.com/ohler55/ojg/tt"
 )
@@ -448,11 +449,39 @@ func TestTokenizerCommaAfterTopLevelValue(t *testing.T) {
 			return t.Load(iotest.OneByteReader(strings.NewReader(src)), h)
 		}},
 	}
-	for _, d := range []struct {
+	type data struct {
 		src    string
 		expect string
 		value  string
-	}{
+	}
+	check := func(onlyOne bool, d data) {
+		for _, pf := range parsers {
+			var toker oj.Tokenizer
+			toker.OnlyOne = onlyOne
+			h := testHandler{}
+			err := pf.parse(&toker, d.src, &h)
+			switch {
+			case 0 < len(d.expect):
+				if err == nil {
+					t.Errorf("%q (%s): expected an error, got %q", d.src, pf.name, string(h.buf))
+				}
+				// The column of an error from a reader is relative to its
+				// last read, so for a reader only the message is checked.
+				switch {
+				case err != nil && pf.name == "Load":
+					if strings.SplitN(err.Error(), " at ", 2)[0] != strings.SplitN(d.expect, " at ", 2)[0] {
+						t.Errorf("%q (%s): unexpected error %q", d.src, pf.name, err.Error())
+					}
+				case err != nil && d.expect != err.Error():
+					t.Errorf("%q (%s): expected %q, got %q", d.src, pf.name, d.expect, err.Error())
+				}
+			default:
+				tt.Nil(t, err, "%s (%s)", d.src, pf.name)
+				tt.Equal(t, d.value, string(h.buf), "%s (%s)", d.src, pf.name)
+			}
+		}
+	}
+	for _, d := range []data{
 		{src: `1,2`, expect: "unexpected comma at 1:2"},
 		{src: `0,1`, expect: "unexpected comma at 1:2"},
 		{src: `-1,2`, expect: "unexpected comma at 1:3"},
@@ -470,46 +499,89 @@ func TestTokenizerCommaAfterTopLevelValue(t *testing.T) {
 		{src: `1`, value: "1 "},
 		{src: `{"a":[1,{"b":2},3]}`, value: "{ a: [ 1 { b: 2 } 3 ] } "},
 	} {
-		for _, pf := range parsers {
-			var toker oj.Tokenizer
-			toker.OnlyOne = true
-			h := testHandler{}
-			err := pf.parse(&toker, d.src, &h)
-			switch {
-			case 0 < len(d.expect):
-				if err == nil {
-					t.Errorf("%q (%s): expected an error, got %q", d.src, pf.name, string(h.buf))
-				}
-				// The column of an error from a reader is relative to its
-				// last read, so for a reader only the message is checked.
-				switch {
-				case err != nil && pf.name == "Load":
-					if !strings.HasPrefix(err.Error(), "unexpected comma") {
-						t.Errorf("%q (%s): unexpected error %q", d.src, pf.name, err.Error())
-					}
-				case err != nil && d.expect != err.Error():
-					t.Errorf("%q (%s): expected %q, got %q", d.src, pf.name, d.expect, err.Error())
-				}
-			default:
-				tt.Nil(t, err, "%s (%s)", d.src, pf.name)
-				tt.Equal(t, d.value, string(h.buf), "%s (%s)", d.src, pf.name)
-			}
-		}
+		check(true, d)
 	}
-	// Without OnlyOne a stream of values is parsed and a top level comma
-	// is not an error.
-	for _, d := range []struct {
-		src   string
-		value string
-	}{
-		{src: `1,2`, value: "1 2 "},
+	// Without OnlyOne the tokenizer parses a stream of values, as do
+	// Tokenize, TokenizeString, TokenizeLoad and the Match helpers. A stream
+	// has no separator, so a comma after a top level value is an error. The
+	// comma only got through after a number, which ends at the comma. After
+	// a space it ends as well, and after any other value the comma was
+	// already an error.
+	for _, d := range []data{
 		{src: `1 2`, value: "1 2 "},
+		{src: "1\n2", value: "1 2 "},
+		{src: `[1,2]`, value: "[ 1 2 ] "},
+		{src: `{"a":1,"b":2}`, value: "{ a: 1 b: 2 } "},
 		{src: `[1,2] [3]`, value: "[ 1 2 ] [ 3 ] "},
+		{src: `1,2`, expect: "unexpected comma at 1:2"},
+		{src: `1, 2`, expect: "unexpected comma at 1:2"},
+		{src: `1,`, expect: "unexpected comma at 1:2"},
+		{src: `1.5,2`, expect: "unexpected comma at 1:4"},
+		{src: `-0,`, expect: "unexpected comma at 1:3"},
+		{src: `1e5,2`, expect: "unexpected comma at 1:4"},
+		{src: `1 ,2`, expect: "unexpected character ',' at 1:3"},
+		{src: `true,false`, expect: "unexpected character ',' at 1:5"},
+		{src: `"a","b"`, expect: "unexpected character ',' at 1:4"},
+		{src: `,1`, expect: "unexpected character ',' at 1:1"},
 	} {
-		var toker oj.Tokenizer
-		h := testHandler{}
-		err := toker.Parse([]byte(d.src), &h)
-		tt.Nil(t, err, d.src)
-		tt.Equal(t, d.value, string(h.buf), d.src)
+		check(false, d)
 	}
+}
+
+func TestTokenizeCommaAfterTopLevelValue(t *testing.T) {
+	// Tokenize, TokenizeString, TokenizeLoad and the Match helpers never set
+	// OnlyOne, so a comma after a top level value is an error for all of
+	// them. The value before the comma is passed to the handler first.
+	var h testHandler
+	err := oj.Tokenize([]byte("1,2"), &h)
+	tt.NotNil(t, err)
+	if err != nil {
+		tt.Equal(t, "unexpected comma at 1:2", err.Error())
+	}
+	tt.Equal(t, "1 ", string(h.buf))
+
+	h = testHandler{}
+	err = oj.TokenizeString("1,2", &h)
+	tt.NotNil(t, err)
+	if err != nil {
+		tt.Equal(t, "unexpected comma at 1:2", err.Error())
+	}
+	tt.Equal(t, "1 ", string(h.buf))
+
+	h = testHandler{}
+	err = oj.TokenizeLoad(iotest.OneByteReader(strings.NewReader("1,2")), &h)
+	tt.NotNil(t, err)
+	if err != nil {
+		tt.Equal(t, true, strings.HasPrefix(err.Error(), "unexpected comma"), err.Error())
+	}
+	tt.Equal(t, "1 ", string(h.buf))
+
+	var n int
+	err = oj.MatchString("1,2", func(jp.Expr, any) { n++ }, jp.A())
+	tt.NotNil(t, err)
+	if err != nil {
+		tt.Equal(t, "unexpected comma at 1:2", err.Error())
+	}
+	tt.Equal(t, 1, n)
+
+	// A stream without a comma is still tokenized.
+	for _, f := range []struct {
+		name string
+		call func(h *testHandler) error
+	}{
+		{"Tokenize", func(h *testHandler) error { return oj.Tokenize([]byte("1 2"), h) }},
+		{"TokenizeString", func(h *testHandler) error { return oj.TokenizeString("1 2", h) }},
+		{"TokenizeLoad", func(h *testHandler) error {
+			return oj.TokenizeLoad(iotest.OneByteReader(strings.NewReader("1 2")), h)
+		}},
+	} {
+		h = testHandler{}
+		err = f.call(&h)
+		tt.Nil(t, err, f.name)
+		tt.Equal(t, "1 2 ", string(h.buf), f.name)
+	}
+	n = 0
+	err = oj.MatchString("1 2", func(jp.Expr, any) { n++ }, jp.A())
+	tt.Nil(t, err, "MatchString")
+	tt.Equal(t, 2, n, "MatchString")
 }
