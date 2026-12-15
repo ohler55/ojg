@@ -407,6 +407,15 @@ var (
 		{path: "['a','b'].c", expect: []any{nil}, data: map[string]any{"a": nil}},
 		{path: "[1:0:-1].c", expect: []any{nil}, data: []any{nil, nil}},
 		{path: "[0:1][0]", expect: []any{nil}, data: []any{nil}},
+		// A union selects in member order so the first member to match is first.
+		{path: "$.a[2,0]", expect: []any{30}, data: map[string]any{"a": []any{10, 20, 30, 40}}},
+		{path: "$.a['y','x']", expect: []any{2}, data: map[string]any{"a": map[string]any{"x": 1, "y": 2}}},
+		{path: "$.a['q','x']", expect: []any{1}, data: map[string]any{"a": map[string]any{"x": 1, "y": 2}}},
+		{path: "$.a[9,1]", expect: []any{20}, data: map[string]any{"a": []any{10, 20, 30}}},
+		{path: "$.a[1,9]", expect: []any{20}, data: map[string]any{"a": []any{10, 20, 30}}},
+		{path: "$.a[7,9]", expect: []any{nil}, data: map[string]any{"a": []any{10, 20, 30}}},
+		{path: "$.a[1,0].x", expect: []any{2}, data: map[string]any{"a": []any{map[string]any{"x": 1}, map[string]any{"x": 2}}}},
+		{path: "$.z[9,8][0]", expect: []any{nil}, data: map[string]any{"z": []any{[]any{7}}}},
 	}
 	firstTestReflectData = []*getData{
 		{path: "$.a", expect: []any{3}, data: &Sample{A: 3, B: "sample"}},
@@ -581,6 +590,49 @@ func TestExprFirstNode(t *testing.T) {
 		}
 		tt.Equal(t, alt.Generify(d.expect[0]), result, i, " : ", x)
 	}
+}
+
+// The first node of a union is the first match of its earliest member, not
+// of its last member, and the same as the first of GetNodes() and First().
+func TestExprFirstNodeUnionOrder(t *testing.T) {
+	for i, d := range firstUnionData {
+		x := jp.MustParseString(d.path)
+		data := oj.MustParseString(d.src)
+		n := alt.Generify(data)
+		nodes := x.GetNodes(n)
+		var first gen.Node
+		if 0 < len(nodes) {
+			first = nodes[0]
+		}
+		tt.Equal(t, d.expect, oj.JSON(nodes), i, " : ", x, " get nodes")
+		tt.Equal(t, d.first, oj.JSON(first), i, " : ", x, " first node")
+		tt.Equal(t, first, x.FirstNode(n), i, " : ", x, " first node")
+		tt.Equal(t, first, alt.Generify(x.First(data)), i, " : ", x, " first")
+	}
+}
+
+var firstUnionData = []struct {
+	path   string
+	src    string
+	expect string // GetNodes()
+	first  string // FirstNode() and First()
+}{
+	{path: "$.a[2,0]", src: `{"a":[10,20,30,40]}`, expect: "[30,10]", first: "30"},
+	{path: "$.a[0,2]", src: `{"a":[10,20,30,40]}`, expect: "[10,30]", first: "10"},
+	{path: "$.a[-1,-4]", src: `{"a":[10,20,30,40]}`, expect: "[40,10]", first: "40"},
+	{path: "$.a[2,2]", src: `{"a":[10,20,30,40]}`, expect: "[30,30]", first: "30"},
+	{path: "$.a['y','x']", src: `{"a":{"x":1,"y":2}}`, expect: "[2,1]", first: "2"},
+	{path: "$.a['x','y']", src: `{"a":{"x":1,"y":2}}`, expect: "[1,2]", first: "1"},
+	{path: "$.a['q','x']", src: `{"a":{"x":1,"y":2}}`, expect: "[1]", first: "1"},
+	{path: "$.a['q','r']", src: `{"a":{"x":1,"y":2}}`, expect: "[]", first: "null"},
+	{path: "$.a['q',0]", src: `{"a":[10,20]}`, expect: "[10]", first: "10"},
+	{path: "$.a[1,'q']", src: `{"a":[10,20]}`, expect: "[20]", first: "20"},
+	{path: "$.a[1,0].x", src: `{"a":[{"x":1},{"x":2}]}`, expect: "[2,1]", first: "2"},
+	{path: "$.a[0,1].x", src: `{"a":[{"x":1},{"x":2}]}`, expect: "[1,2]", first: "1"},
+	{path: "$.a[2,0].x", src: `{"a":[{"x":1},{"y":2},{"x":3}]}`, expect: "[3,1]", first: "3"},
+	{path: "$.a[1,0].x", src: `{"a":[{"x":1},{"x":2}],"b":true}`, expect: "[2,1]", first: "2"},
+	{path: "$['a','b'][1]", src: `{"a":[10,20],"b":[30,40]}`, expect: "[20,40]", first: "20"},
+	{path: "$.a[1,0]['x','y']", src: `{"a":[{"x":1,"y":2},{"x":3}]}`, expect: "[3,1,2]", first: "3"},
 }
 
 func buildTree(size, depth, iv int) any {
