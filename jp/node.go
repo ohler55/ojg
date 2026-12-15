@@ -486,6 +486,10 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 			}
 			stack = append(stack, prev)
 		case Union:
+			// Members are walked in reverse so that the matches pushed on the
+			// stack are evaluated in member order. As the last fragment the
+			// match of the earliest member overwrites the later ones.
+			found := false
 			for ui := len(tf) - 1; 0 <= ui; ui-- {
 				u := tf[ui]
 				switch tu := u.(type) {
@@ -493,11 +497,13 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 					if tv, ok := prev.(gen.Object); ok {
 						if v, has = tv[tu]; has {
 							if fi == index(len(x))-1 { // last one
-								return v
-							}
-							switch v.(type) {
-							case gen.Object, gen.Array:
-								stack = append(stack, v)
+								result = v
+								found = true
+							} else {
+								switch v.(type) {
+								case gen.Object, gen.Array:
+									stack = append(stack, v)
+								}
 							}
 						}
 					}
@@ -509,16 +515,21 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 						}
 						if 0 <= i && i < len(tv) {
 							v = tv[i]
-						}
-						if fi == index(len(x))-1 { // last one
-							return v
-						}
-						switch v.(type) {
-						case gen.Object, gen.Array:
-							stack = append(stack, v)
+							if fi == index(len(x))-1 { // last one
+								result = v
+								found = true
+							} else {
+								switch v.(type) {
+								case gen.Object, gen.Array:
+									stack = append(stack, v)
+								}
+							}
 						}
 					}
 				}
+			}
+			if found { // a member of the last fragment matched
+				return result
 			}
 		case Slice:
 			if tv, ok := prev.(gen.Array); ok {
