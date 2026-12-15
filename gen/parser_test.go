@@ -586,3 +586,94 @@ func TestParserCloseWhereValueExpected(t *testing.T) {
 		}
 	}
 }
+
+func TestParserCommaAfterTopLevelValue(t *testing.T) {
+	// A comma right after a top level number was taken as the start of
+	// another value. The first value was returned and the rest was dropped
+	// with no error.
+	parsers := []struct {
+		name  string
+		parse func(p *gen.Parser, src string) (gen.Node, error)
+	}{
+		{"Parse", func(p *gen.Parser, src string) (gen.Node, error) {
+			return p.Parse([]byte(src))
+		}},
+		{"ParseReader", func(p *gen.Parser, src string) (gen.Node, error) {
+			return p.ParseReader(iotest.OneByteReader(strings.NewReader(src)))
+		}},
+	}
+	for _, d := range []data{
+		{src: `1,2`, expect: "unexpected comma at 1:2"},
+		{src: `0,1`, expect: "unexpected comma at 1:2"},
+		{src: `-1,2`, expect: "unexpected comma at 1:3"},
+		{src: `1.5,2`, expect: "unexpected comma at 1:4"},
+		{src: `1e2,3`, expect: "unexpected comma at 1:4"},
+		{src: `1,"a"`, expect: "unexpected comma at 1:2"},
+		{src: `1,true`, expect: "unexpected comma at 1:2"},
+		{src: `1,null`, expect: "unexpected comma at 1:2"},
+		{src: `1,[]`, expect: "unexpected comma at 1:2"},
+		{src: `1,{}`, expect: "unexpected comma at 1:2"},
+		{src: `[1,2]`, value: []any{1, 2}},
+		{src: `{"a":1,"b":2}`, value: map[string]any{"a": 1, "b": 2}},
+		{src: `1`, value: 1},
+		{src: `{"a":[1,{"b":2},3]}`, value: map[string]any{"a": []any{1, map[string]any{"b": 2}, 3}}},
+	} {
+		for _, pf := range parsers {
+			var p gen.Parser
+			v, err := pf.parse(&p, d.src)
+			switch {
+			case 0 < len(d.expect):
+				switch {
+				case err == nil:
+					t.Errorf("%q (%s): expected an error, got %v", d.src, pf.name, v)
+				case v != nil:
+					t.Errorf("%q (%s): expected a nil value with the error, got %v", d.src, pf.name, v)
+				}
+				// The column of an error from a reader is relative to its
+				// last read, so for a reader only the message is checked.
+				switch {
+				case err != nil && pf.name == "ParseReader":
+					if !strings.HasPrefix(err.Error(), "unexpected comma") {
+						t.Errorf("%q (%s): unexpected error %q", d.src, pf.name, err.Error())
+					}
+				case err != nil && d.expect != err.Error():
+					t.Errorf("%q (%s): expected %q, got %q", d.src, pf.name, d.expect, err.Error())
+				}
+			case err != nil:
+				t.Errorf("%q (%s): unexpected error %q", d.src, pf.name, err.Error())
+			default:
+				tt.Equal(t, d.value, v, "%s (%s)", d.src, pf.name)
+			}
+		}
+	}
+	// With a callback every value is passed to the callback, so a comma
+	// between two top level values is an error there as well. The values
+	// after the comma used to be dropped.
+	for _, d := range []struct {
+		src    string
+		expect string
+		value  []string
+	}{
+		{src: `1,2`, expect: "unexpected comma"},
+		{src: `1,{"a":2} 3`, expect: "unexpected comma"},
+		{src: `1 2`, value: []string{"1", "2"}},
+		{src: `[1,2] [3]`, value: []string{"[1,2]", "[3]"}},
+	} {
+		var got []string
+		var p gen.Parser
+		_, err := p.Parse([]byte(d.src), func(n gen.Node) { got = append(got, n.String()) })
+		switch {
+		case 0 < len(d.expect):
+			switch {
+			case err == nil:
+				t.Errorf("%q (callback): expected an error, got %v", d.src, got)
+			case !strings.HasPrefix(err.Error(), d.expect):
+				t.Errorf("%q (callback): expected %q, got %q", d.src, d.expect, err.Error())
+			}
+		case err != nil:
+			t.Errorf("%q (callback): unexpected error %q", d.src, err.Error())
+		default:
+			tt.Equal(t, d.value, got, "%s (callback)", d.src)
+		}
+	}
+}

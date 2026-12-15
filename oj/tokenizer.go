@@ -230,6 +230,11 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) error {
 			}
 		case numComma:
 			t.handleNum()
+			// A stream of values has no separator, so there is no value after
+			// a top level comma, with or without OnlyOne.
+			if len(t.starts) == 0 {
+				return t.newError(off, "unexpected comma")
+			}
 			if 0 < len(t.starts) && t.starts[len(t.starts)-1] == '{' {
 				t.mode = keyMap
 			} else {

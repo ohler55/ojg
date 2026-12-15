@@ -278,6 +278,12 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 				continue
 			}
 		case numComma:
+			// A comma is a separator inside a container. After a top level
+			// number no container is open, so it is an error, as in the oj
+			// parser.
+			if len(p.starts) == 0 {
+				return p.newError(off, "unexpected comma")
+			}
 			p.add(p.num.AsNode())
 			if 0 < len(p.starts) && p.starts[len(p.starts)-1] == -1 {
 				p.mode = keyMap
