@@ -339,3 +339,25 @@ func TestExprWalkMap(t *testing.T) {
 		tt.Equal(t, wd.nodes, strings.Join(ns, " "), "%d: nodes mismatch for %s", i, wd.path)
 	}
 }
+
+func TestExprWalkArraySlice(t *testing.T) {
+	data := [4]int{10, 20, 30, 40}
+	for _, tc := range []struct {
+		expr       string
+		wantPaths  []string
+		wantValues []any
+	}{
+		{"[1:4:2]", []string{"[1]", "[3]"}, []any{20, 40}},
+		{"[::-2]", []string{"[3]", "[1]"}, []any{40, 20}},
+	} {
+		x := jp.MustParseString(tc.expr)
+		var paths []string
+		var values []any
+		x.Walk(data, func(path jp.Expr, nodes []any) {
+			paths = append(paths, path.String())
+			values = append(values, nodes[len(nodes)-1])
+		})
+		tt.Equal(t, tc.wantPaths, paths)
+		tt.Equal(t, tc.wantValues, values)
+	}
+}

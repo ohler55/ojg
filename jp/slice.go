@@ -565,7 +565,8 @@ func (f Slice) Walk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any
 		max = tn.Size()
 	default:
 		rv := reflect.ValueOf(tn)
-		if rv.Kind() == reflect.Slice {
+		switch rv.Kind() {
+		case reflect.Slice, reflect.Array:
 			max = rv.Len()
 		}
 	}
