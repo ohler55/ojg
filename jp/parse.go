@@ -292,9 +292,12 @@ func (p *parser) readInt(b byte) (int, byte) {
 	// The mask keeps the limit within an int on 32 bit platforms.
 	const limit = (1<<53 - 1) & math.MaxInt
 	start := p.pos
+	zero := b == '0'
 	var u uint
+	digits := 0
 	for '0' <= b && b <= '9' {
 		d := uint(b - '0')
+		digits++
 		if (limit-d)/10 < u {
 			p.raise("number out of range")
 		}
@@ -307,6 +310,13 @@ func (p *parser) readInt(b byte) (int, byte) {
 	}
 	if p.pos == start {
 		p.raise("expected a number")
+	}
+	// RFC 9535 does not allow an index with a leading zero or a negative zero.
+	if zero && 1 < digits {
+		p.raise("a number can not have a leading zero")
+	}
+	if neg && zero {
+		p.raise("a number can not be a negative zero")
 	}
 	i := int(u)
 	if neg {

@@ -239,7 +239,7 @@ var (
 			},
 		},
 		{path: "$[1:3:]", expect: []any{2, 3}, data: []any{1, 2, 3, 4, 5}},
-		{path: "$[01:03:01]", expect: []any{2, 3}, data: []any{1, 2, 3, 4, 5}},
+		{path: "$[1:3:1]", expect: []any{2, 3}, data: []any{1, 2, 3, 4, 5}},
 		{path: "$[:]['x','y']",
 			expect: []any{1, 2, 4, 5},
 			data: []any{
