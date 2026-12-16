@@ -128,10 +128,16 @@ func (p *parser) nextFrag(first, lastDescent bool) (f Frag) {
 		case '$':
 			if first {
 				f = Root('$')
+			} else {
+				// Not the start of a segment so leave it for the caller to
+				// report as a parse error.
+				p.pos--
 			}
 		case '@':
 			if first {
 				f = At('@')
+			} else {
+				p.pos--
 			}
 		case '.':
 			f = p.afterDot()
