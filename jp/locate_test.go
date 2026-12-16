@@ -254,6 +254,20 @@ func TestExprLocateReflect(t *testing.T) {
 	}
 }
 
+func TestExprLocateRoot(t *testing.T) {
+	data := map[string]any{"a": 1}
+	for _, path := range []string{"$", "@"} {
+		x, err := jp.ParseString(path)
+		tt.Nil(t, err)
+		locs := x.Locate(data, 0)
+		tt.Equal(t, 1, len(locs))
+		if 0 < len(locs) {
+			tt.Equal(t, path, locs[0].String())
+			tt.Equal(t, path, locs[0].BracketString())
+		}
+	}
+}
+
 func TestExprLocateBracket(t *testing.T) {
 	data := []any{map[string]any{"b": 1, "c": 2}, []any{1, 2, 3}}
 	x := jp.B().N(0).C("b")
