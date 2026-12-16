@@ -1863,20 +1863,12 @@ func reflectGetSlice(data any, f Slice) (va []any) {
 			if step == 0 {
 				return
 			}
-			if 0 < step {
-				for i := start; i <= end; i += step {
-					rv := rd.Index(i)
-					if rv.CanInterface() {
-						va = append([]any{rv.Interface()}, va...)
-					}
-				}
-			} else {
-				for i := start; end <= i; i += step {
-					rv := rd.Index(i)
-					if rv.CanInterface() {
-						va = append([]any{rv.Interface()}, va...)
-					}
-				}
+			// The traversal stack consumes the matches in reverse order.
+			// startEndStep aligns the inclusive end with the last match.
+			count := (end-start)/step + 1
+			va = make([]any, count)
+			for n := 0; n < count; n++ {
+				va[n] = rd.Index(end - n*step).Interface()
 			}
 		}
 	}

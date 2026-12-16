@@ -1594,3 +1594,21 @@ func TestGetAncestorFilter(t *testing.T) {
 	// x := jp.MustParseString("$..[?(@.x exists true)]")
 	tt.Equal(t, "[{x: 1 y: 3} {x: 1 y: 1}]", pretty.SEN(x.Get(data)))
 }
+
+func TestGetReflectedSliceSteps(t *testing.T) {
+	data := [6]int{0, 1, 2, 3, 4, 5}
+	tt.Equal(t, []any{1, 3, 5}, jp.MustParseString("[1::2]").Get(data))
+	tt.Equal(t, []any{5, 3, 1}, jp.MustParseString("[::-2]").Get(data[:]))
+	rows := []map[string]int{{"x": 1}, {"x": 2}, {"x": 3}, {"x": 4}}
+	tt.Equal(t, []any{4, 2}, jp.MustParseString("[::-2].x").Get(rows))
+}
+
+func BenchmarkGetReflectedSlice(b *testing.B) {
+	data := make([]int, 1024)
+	x := jp.MustParseString("[:]")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		x.Get(data)
+	}
+}
