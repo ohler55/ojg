@@ -88,6 +88,13 @@ var (
 	// a bracket class as an ordinary character, as an I-Regexp pattern (RFC
 	// 9485) does. By default they are anchors, as in a Go regexp.
 	PedanticRegex = false
+
+	// PedanticEscapes if true makes the parser accept only the escapes RFC
+	// 9535 defines in a quoted string. A \x or \U escape is then an error and
+	// so is an escaped quote that is not the delimiting quote, such as \' in a
+	// double quoted string. By default those are accepted. AppendString also
+	// leaves the quote that is not the delimiter unescaped when it is set.
+	PedanticEscapes = false
 )
 
 type op struct {

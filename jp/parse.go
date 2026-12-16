@@ -583,15 +583,21 @@ top:
 				buf = append(buf, '\f')
 			case 'r':
 				buf = append(buf, '\r')
-			case '"':
-				buf = append(buf, '"')
-			case '\'':
-				buf = append(buf, '\'')
+			case '"', '\'':
+				// RFC 9535 section 2.3.1.1, only the escape for the
+				// delimiting quote is valid.
+				if PedanticEscapes && b != term {
+					goto fail
+				}
+				buf = append(buf, b)
 			case '\\':
 				buf = append(buf, '\\')
 			case '/':
 				buf = append(buf, '/')
 			case 'x':
+				if PedanticEscapes {
+					goto fail
+				}
 				if len(p.buf) <= p.pos {
 					goto fail
 				}
@@ -606,6 +612,9 @@ top:
 				i = (i << 4) | p.readHex(b)
 				buf = append(buf, i)
 			case 'u', 'U':
+				if b == 'U' && PedanticEscapes {
+					goto fail
+				}
 				var r rune
 				for i := 4; 0 < i; i-- {
 					if len(p.buf) <= p.pos {
@@ -616,7 +625,7 @@ top:
 					r = (r << 4) | rune(p.readHex(b))
 				}
 				// A high surrogate escape followed by a low surrogate escape is one rune.
-				if utf16.IsSurrogate(r) && p.pos+6 <= len(p.buf) && p.buf[p.pos] == '\\' && (p.buf[p.pos+1] == 'u' || p.buf[p.pos+1] == 'U') {
+				if utf16.IsSurrogate(r) && p.pos+6 <= len(p.buf) && p.buf[p.pos] == '\\' && (p.buf[p.pos+1] == 'u' || (p.buf[p.pos+1] == 'U' && !PedanticEscapes)) {
 					var r2 rune
 					for _, c := range p.buf[p.pos+2 : p.pos+6] {
 						r2 = (r2 << 4) | rune(p.readHex(c))
