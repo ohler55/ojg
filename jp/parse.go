@@ -726,8 +726,8 @@ func (p *parser) readFilter() (*Filter, byte) {
 
 // checkTest raises an error if a literal, or length or count which return a
 // value, is used as a test instead of in a comparison, or if match or search,
-// which return a logical result, is compared (RFC 9535 sections 2.3.5.1 and
-// 2.4.3).
+// which return a logical result, is compared, or if a parenthesized query or
+// literal is compared (RFC 9535 sections 2.3.5.1 and 2.4.3).
 func (p *parser) checkTest(e *Equation) {
 	switch e.o {
 	case nil:
@@ -745,6 +745,9 @@ func (p *parser) checkTest(e *Equation) {
 		for _, side := range [2]*Equation{e.left, e.right} {
 			if side.o == match || side.o == search {
 				p.raise("%s can not be used in a comparison", side.o.name)
+			}
+			if side.o == group && side.left != nil && side.left.o == nil {
+				p.raise("a parenthesized query or literal can not be used in a comparison")
 			}
 		}
 	}
