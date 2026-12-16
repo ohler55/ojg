@@ -103,7 +103,7 @@ func TestExprUnionEscaping(t *testing.T) {
 		{"plain", "plain", `['plain','other']`},
 		{"empty", "", `['','other']`},
 		{"quote", "a'b", `['a\'b','other']`},
-		{"double quote", `a"b`, `['a"b','other']`},
+		{"double quote", `a"b`, `['a\"b','other']`},
 		{"backslash", `a\b`, `['a\\b','other']`},
 		{"trailing backslash", `a\`, `['a\\','other']`},
 		{"backslash quote", `a\'b`, `['a\\\'b','other']`},

@@ -167,17 +167,9 @@ func TestParse(t *testing.T) {
 		{src: "abc.+", err: "an expression fragment can not start with a '+' at 6 in abc.+"},
 		{src: "abc..+", err: "parse error at 6 in abc..+"},
 		{src: `['\z']`, err: "0x7a (z) is not a valid escaped character"},
-		{src: `['\xx']`, err: "0x78 (x) is not a valid escaped character"},
-		{src: `$["\x12"]`, err: "0x78 (x) is not a valid escaped character"},
+		{src: `['\xx']`, err: "0x78 (x) is not a valid hexadecimal character"},
+		{src: `['\x1`, err: "0x31 (1) is not a valid escaped character"},
 		{src: `['\x`, err: "0x78 (x) is not a valid escaped character"},
-		{src: `$["\U1234"]`, err: "0x55 (U) is not a valid escaped character"},
-		{src: `$["\U0010FFFF"]`, err: "0x55 (U) is not a valid escaped character"},
-		{src: `$["\ud83d\U0000de00"]`, err: "unpaired surrogate 0xd83d at 10 in $[\"\\ud83d\\U0000de00\"]"},
-		{src: `$["\'"]`, err: "0x27 (') is not a valid escaped character"},
-		{src: `$['\"']`, err: "0x22 (\") is not a valid escaped character"},
-		{src: `$[?@.a=="\'"]`, err: "0x27 (') is not a valid escaped character"},
-		{src: `$[?@.a=='\"']`, err: "0x22 (\") is not a valid escaped character"},
-		{src: `$['a', "\'"]`, err: "0x27 (') is not a valid escaped character"},
 		{src: `['\u0a`, err: "0x61 (a) is not a valid escaped character"},
 		{src: `['\ud83d\u12`, err: `unpaired surrogate 0xd83d at 9 in ['\ud83d\u12`},
 		{src: `['\ud83d\uzzzz']`, err: "0x7a (z) is not a valid hexadecimal character"},
@@ -401,4 +393,69 @@ func TestParseFloatFinite(t *testing.T) {
 			tt.Equal(t, x.Get(doc), parsed.Get(doc))
 		})
 	}
+}
+
+func TestParsePedanticEscapes(t *testing.T) {
+	jp.PedanticEscapes = true
+	defer func() { jp.PedanticEscapes = false }()
+
+	for i, d := range []xdata{
+		{src: `$['\u0041']`, expect: `$.A`},
+		{src: `$['\uD83D\uDE00']`, expect: `$.😀`},
+		{src: `$['\'']`, expect: `$['\'']`},
+		{src: `$["\""]`, expect: `$['"']`},
+		{src: `$['"']`, expect: `$['"']`},
+		{src: `$["a'b"]`, expect: `$['a\'b']`},
+		{src: `$['\\', "\/"]`, expect: `$['\\','/']`},
+		{src: `$[?@.a=="\""]`, expect: `$[?(@.a == '"')]`},
+		{src: `['\xx']`, err: "0x78 (x) is not a valid escaped character"},
+		{src: `$["\x12"]`, err: "0x78 (x) is not a valid escaped character"},
+		{src: `['\x`, err: "0x78 (x) is not a valid escaped character"},
+		{src: `$["\U1234"]`, err: "0x55 (U) is not a valid escaped character"},
+		{src: `$["\U0010FFFF"]`, err: "0x55 (U) is not a valid escaped character"},
+		{src: `$["\ud83d\U0000de00"]`, err: "unpaired surrogate 0xd83d at 10 in $[\"\\ud83d\\U0000de00\"]"},
+		{src: `$["\'"]`, err: "0x27 (') is not a valid escaped character"},
+		{src: `$['\"']`, err: "0x22 (\") is not a valid escaped character"},
+		{src: `$[?@.a=="\'"]`, err: "0x27 (') is not a valid escaped character"},
+		{src: `$[?@.a=='\"']`, err: "0x22 (\") is not a valid escaped character"},
+		{src: `$['a', "\'"]`, err: "0x27 (') is not a valid escaped character"},
+	} {
+		x, err := jp.ParseString(d.src)
+		if 0 < len(d.err) {
+			tt.NotNil(t, err, d.src)
+			tt.Equal(t, d.err, err.Error(), i, ": ", d.src)
+		} else {
+			tt.Nil(t, err, d.src)
+			tt.Equal(t, d.expect, x.String(), i, ": ", d.src)
+		}
+	}
+}
+
+func TestParsePedanticEscapesDefault(t *testing.T) {
+	// Without the option the lenient escapes are still accepted.
+	for _, d := range []xdata{
+		{src: `$['\x41']`, expect: `$.A`},
+		{src: `$['\U0041']`, expect: `$.A`},
+		{src: `$["\'"]`, expect: `$['\'']`},
+		{src: `$['\"']`, expect: `$['\"']`},
+	} {
+		x, err := jp.ParseString(d.src)
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.expect, x.String(), d.src)
+	}
+}
+
+func TestPedanticEscapesRoundTrip(t *testing.T) {
+	jp.PedanticEscapes = true
+	defer func() { jp.PedanticEscapes = false }()
+
+	for _, key := range []string{`a"b`, `a'b`, `a"b'c`, `a\"b`} {
+		x := jp.R().Child(key)
+		back, err := jp.ParseString(x.String())
+		tt.Nil(t, err, key)
+		tt.Equal(t, x.String(), back.String(), key)
+		tt.Equal(t, key, string(back[1].(jp.Child)), key)
+	}
+	tt.Equal(t, `$['a"b']`, jp.R().Child(`a"b`).String())
+	tt.Equal(t, `"a'b"`, string(jp.AppendString(nil, "a'b", '"')))
 }

@@ -70,7 +70,7 @@ func AppendString(buf []byte, s string, delim byte) []byte {
 				skip = i + cnt
 			}
 		default:
-			if (b == '"' && delim == '\'') || (b == '\'' && delim == '"') {
+			if PedanticEscapes && ((b == '"' && delim == '\'') || (b == '\'' && delim == '"')) {
 				// The other quote does not need to be escaped and
 				// RFC 9535 does not allow it to be.
 				continue
