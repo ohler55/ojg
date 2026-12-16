@@ -80,6 +80,9 @@ var (
 		{path: "[?(@.x == 1)].x", data: "[{x:0}{x:1}]", xpath: "[1].x", nodes: "1"},
 		{path: "[?(@.x == 1)]", data: "{y:{x:0} z:{x:1}}", xpath: "z", nodes: "{x:1}"},
 		{path: "[?(@.x == 1)].x", data: "{y:{x:0} z:{x:1}}", xpath: "z.x", nodes: "1"},
+		{path: "$.a[?(@ == $.x)]", data: "{x:2 a:[1 2 3]}", xpath: "a[1]", nodes: "2"},
+		{path: "$.a[?(@ == $.x)]", data: "{x:2 a:{b:1 c:2}}", xpath: "a.c", nodes: "2"},
+		{path: "$.a[?(@.y == $.x)].y", data: "{x:2 a:[{y:1}{y:2}]}", xpath: "a[1].y", nodes: "2"},
 		{path: "..", data: "{a:1 b:{c:3}}", xpath: "a b b.c", nodes: "1 {c:3} 3"},
 		{path: "..", data: "[1 [2 3]]", xpath: "[0] [1] [1][0] [1][1]", nodes: "1 [2 3] 2 3"},
 		{path: "a.b.c", data: "{a:1 b:{c:3}}", xpath: "", nodes: ""},
@@ -170,6 +173,7 @@ func TestExprWalkIndexed(t *testing.T) {
 		{path: "*.*", xpath: "[1][0] [1][1]", nodes: "2 3"},
 		{path: "[0:4:2]", xpath: "[0]", nodes: "1"},
 		{path: "[?(@ == 1)]", xpath: "[0]", nodes: "1"},
+		{path: "[?(@ == $[0])]", xpath: "[0]", nodes: "1"},
 		{path: "[?(@[0] == 2)][1]", xpath: "[1][1]", nodes: "3"},
 		{path: "..", xpath: "[0] [1] [1][0] [1][1]", nodes: "1 [{key:b2 value:2}{key:b3 value:3}] 2 3"},
 	} {
@@ -212,6 +216,7 @@ func TestExprWalkKeyed(t *testing.T) {
 		{path: "*", xpath: "a b", nodes: "1 [{key:c value:3}]"},
 		{path: "*.*", xpath: "b.c", nodes: "3"},
 		{path: "[?(@ == 1)]", xpath: "a", nodes: "1"},
+		{path: "[?(@ == $.a)]", xpath: "a", nodes: "1"},
 		{path: "[?(@.c == 3)].c", xpath: "b.c", nodes: "3"},
 		{path: "..", xpath: "a b b.c", nodes: "1 [{key:c value:3}] 3"},
 	} {
@@ -241,6 +246,7 @@ func TestExprWalkSliceReflect(t *testing.T) {
 		{path: "*.*", xpath: "[1][0] [1][1]", nodes: "2 3"},
 		{path: "[0:4:2]", xpath: "[0]", nodes: "1"},
 		{path: "[?(@ == 1)]", xpath: "[0]", nodes: "1"},
+		{path: "[?(@ == $[0])]", xpath: "[0]", nodes: "1"},
 		{path: "[?(@[0] == 2)][1]", xpath: "[1][1]", nodes: "3"},
 		{path: "..", xpath: "[0] [1] [1][0] [1][1]", nodes: "1 [2 3] 2 3"},
 	} {
@@ -323,6 +329,7 @@ func TestExprWalkMap(t *testing.T) {
 		{path: "*", xpath: "a b", nodes: "1 {c:3}"},
 		{path: "*.*", xpath: "b.c", nodes: "3"},
 		{path: "[?(@.c == 3)]", xpath: "b", nodes: "{c:3}"},
+		{path: "[?(@ == $.a)]", xpath: "a", nodes: "1"},
 		{path: "[?(@.c == 3)].c", xpath: "b.c", nodes: "3"},
 		{path: "..", xpath: "a b b.c", nodes: "1 {c:3} 3"},
 	} {
