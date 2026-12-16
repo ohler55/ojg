@@ -15,6 +15,11 @@ func (f At) Append(buf []byte, bracket, first bool) []byte {
 func (f At) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 	if 0 < len(rest) {
 		locs = rest[0].locate(append(pp, f), data, rest[1:], max)
+	} else {
+		loc := make(Expr, len(pp)+1)
+		copy(loc, pp)
+		loc[len(pp)] = f
+		locs = []Expr{loc}
 	}
 	return
 }
