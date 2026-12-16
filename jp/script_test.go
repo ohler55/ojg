@@ -63,6 +63,16 @@ func TestScriptRegexpReuse(t *testing.T) {
 
 	s = jp.MustNewScript("(search(@, 'ab') && !match(@, 'ab'))")
 	tt.Equal(t, []any{"abc"}, s.Eval([]any{}, []any{"ab", "abc"}))
+
+	// The same pattern for consecutive members reuses the compiled regexp.
+	s = jp.MustNewScript("(match(@, 'a.'))")
+	tt.Equal(t, []any{"ab", "ab"}, s.Eval([]any{}, []any{"ab", "xy", "ab"}))
+
+	// A pattern from the data that does not compile matches nothing.
+	s = jp.MustNewScript("(search(@.x, @.y))")
+	tt.Equal(t, []any{}, s.Eval([]any{}, []any{map[string]any{"x": "a(", "y": "a("}}))
+	s = jp.MustNewScript("(@.x =~ @.y)")
+	tt.Equal(t, []any{}, s.Eval([]any{}, []any{map[string]any{"x": "a(", "y": "a("}}))
 }
 
 func BenchmarkScriptRegexp(b *testing.B) {
@@ -542,6 +552,9 @@ func TestScriptEvalPedanticRegex(t *testing.T) {
 		{src: "(search(@.x, 'b$'))", value: map[string]any{"x": "ab$c"}},
 		{src: "(search(@.x, 'b$'))", value: map[string]any{"x": "ab"}, noMatch: true},
 		{src: "(search(@.x, '[$]'))", value: map[string]any{"x": "a$"}},
+		// a pattern with a form the scan does not follow keeps its anchors
+		{src: "(search(@.x, '(?i)^ab'))", value: map[string]any{"x": "ABc"}},
+		{src: "(search(@.x, '(?i)^ab'))", value: map[string]any{"x": "^ab"}, noMatch: true},
 		// the =~ operator takes a Go regexp
 		{src: "(@.x =~ /^ab$/)", value: map[string]any{"x": "ab"}},
 	} {
