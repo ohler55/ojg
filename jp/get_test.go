@@ -950,6 +950,21 @@ func TestGetFilterRoot(t *testing.T) {
 	tt.Equal(t, "[{id: item2 type: good2}]", pretty.SEN(result))
 }
 
+func TestGetFilterNestedRoot(t *testing.T) {
+	store := oj.MustParseString(`{"k": 2, "a": [[1, 2], [3, 4]]}`)
+
+	// A $ in a nested filter refers to the root of the query, not to the
+	// node the outer filter is testing.
+	for _, path := range []string{
+		`$.a[?@[?@ == $.k]]`,
+		`$.a[?count(@[?@ == $.k]) > 0]`,
+		`$.a[?value(@[?@ == $.k]) == 2]`,
+	} {
+		result := jp.MustParseString(path).Get(store)
+		tt.Equal(t, "[[1 2]]", pretty.SEN(result), path)
+	}
+}
+
 func TestGetWildReflectOrder(t *testing.T) {
 	type Element struct {
 		Value string

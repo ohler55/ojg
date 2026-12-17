@@ -36,6 +36,8 @@ var (
 		{path: "@.a[?(@.b == 122)].c", max: 1, expect: []string{"@.a[1].c"}},
 		{path: "@.a[?(@.b == 122)]", max: 1, expect: []string{"@.a[1]"}},
 		{path: "$[?(@ > 1)]", data: []any{1, 2, 3}, noSort: true, expect: []string{"$[1]", "$[2]"}},
+		{path: "$.a[?@ == $.k]", data: map[string]any{"k": 2, "a": []any{1, 2, 3}}, expect: []string{"$.a[1]"}},
+		{path: "$.a[?@[?@ == $.k]]", data: map[string]any{"k": 2, "a": []any{[]any{1, 2}, []any{3, 4}}}, expect: []string{"$.a[0]"}},
 		{path: "$[?(@ > 1)]", max: 1, data: []any{1, 2, 3}, expect: []string{"$[1]"}},
 		{path: "$[?(@.a > 1)].a", max: 1, data: []any{map[string]any{"a": 1}, map[string]any{"a": 2}, map[string]any{"a": 3}}, expect: []string{"$[1].a"}},
 		{path: "a[1:3].a", noSort: true, expect: []string{"a[1].a", "a[2].a"}},

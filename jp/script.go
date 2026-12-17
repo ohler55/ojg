@@ -294,7 +294,7 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 						if _, ok = x[0].(Root); ok {
 							ev = x.Get(root)
 						} else {
-							ev = x.Get(v)
+							ev = x.getRoot(v, root)
 						}
 					} else {
 						ev = nil
@@ -335,7 +335,7 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 						sstack[i] = Nothing
 					}
 				} else {
-					values := x.Get(dv)
+					values := x.getRoot(dv, root)
 					switch len(values) {
 					case 0:
 						sstack[i] = Nothing

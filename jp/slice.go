@@ -360,7 +360,7 @@ func (f Slice) startEndStep(size int) (start, end, step int) {
 	return
 }
 
-func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
+func (f Slice) locate(pp Expr, data, root any, rest Expr, max int) (locs []Expr) {
 	switch td := data.(type) {
 	case []any:
 		start, end, step := f.startEndStep(len(td))
@@ -379,7 +379,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 				cp := append(pp, nil) // place holder
 				for i := start; i <= end; i += step {
 					cp[len(pp)] = Nth(i)
-					locs = locateContinueFrag(locs, cp, td[i], rest, max)
+					locs = locateContinueFrag(locs, cp, td[i], root, rest, max)
 					if 0 < max && max <= len(locs) {
 						break
 					}
@@ -397,7 +397,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 				cp := append(pp, nil) // place holder
 				for i := start; end <= i; i += step {
 					cp[len(pp)] = Nth(i)
-					locs = locateContinueFrag(locs, cp, td[i], rest, max)
+					locs = locateContinueFrag(locs, cp, td[i], root, rest, max)
 					if 0 < max && max <= len(locs) {
 						break
 					}
@@ -421,7 +421,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 				cp := append(pp, nil) // place holder
 				for i := start; i <= end; i += step {
 					cp[len(pp)] = Nth(i)
-					locs = locateContinueFrag(locs, cp, td[i], rest, max)
+					locs = locateContinueFrag(locs, cp, td[i], root, rest, max)
 					if 0 < max && max <= len(locs) {
 						break
 					}
@@ -439,7 +439,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 				cp := append(pp, nil) // place holder
 				for i := start; end <= i; i += step {
 					cp[len(pp)] = Nth(i)
-					locs = locateContinueFrag(locs, cp, td[i], rest, max)
+					locs = locateContinueFrag(locs, cp, td[i], root, rest, max)
 					if 0 < max && max <= len(locs) {
 						break
 					}
@@ -463,7 +463,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 				cp := append(pp, nil) // place holder
 				for i := start; i <= end; i += step {
 					cp[len(pp)] = Nth(i)
-					locs = locateContinueFrag(locs, cp, td.ValueAtIndex(i), rest, max)
+					locs = locateContinueFrag(locs, cp, td.ValueAtIndex(i), root, rest, max)
 					if 0 < max && max <= len(locs) {
 						break
 					}
@@ -481,7 +481,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 				cp := append(pp, nil) // place holder
 				for i := start; end <= i; i += step {
 					cp[len(pp)] = Nth(i)
-					locs = locateContinueFrag(locs, cp, td.ValueAtIndex(i), rest, max)
+					locs = locateContinueFrag(locs, cp, td.ValueAtIndex(i), root, rest, max)
 					if 0 < max && max <= len(locs) {
 						break
 					}
@@ -516,7 +516,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 						cp[len(pp)] = Nth(i)
 						rv := rd.Index(i)
 						if rv.CanInterface() {
-							locs = locateContinueFrag(locs, cp, rv.Interface(), rest, max)
+							locs = locateContinueFrag(locs, cp, rv.Interface(), root, rest, max)
 							if 0 < max && max <= len(locs) {
 								break
 							}
@@ -540,7 +540,7 @@ func (f Slice) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 						cp[len(pp)] = Nth(i)
 						rv := rd.Index(i)
 						if rv.CanInterface() {
-							locs = locateContinueFrag(locs, cp, rv.Interface(), rest, max)
+							locs = locateContinueFrag(locs, cp, rv.Interface(), root, rest, max)
 							if 0 < max && max <= len(locs) {
 								break
 							}
