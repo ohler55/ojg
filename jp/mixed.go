@@ -97,13 +97,13 @@ func (f MixedUnion) getNodes(n, root gen.Node) (values []gen.Node) {
 	return
 }
 
-func (f MixedUnion) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
+func (f MixedUnion) locate(pp Expr, data, root any, rest Expr, max int) (locs []Expr) {
 	for _, m := range f {
 		mx := max
 		if 0 < max {
 			mx = max - len(locs)
 		}
-		locs = append(locs, m.locate(pp, data, rest, mx)...)
+		locs = append(locs, m.locate(pp, data, root, rest, mx)...)
 		if 0 < max && max <= len(locs) {
 			break
 		}

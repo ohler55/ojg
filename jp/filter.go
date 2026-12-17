@@ -294,8 +294,8 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 	return
 }
 
-func (f *Filter) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
-	ns, lcs := f.evalWithRoot([]any{}, data, nil)
+func (f *Filter) locate(pp Expr, data, root any, rest Expr, max int) (locs []Expr) {
+	ns, lcs := f.evalWithRoot([]any{}, data, root)
 	stack, _ := ns.([]any)
 	// The matches are in reverse order so walk them from the end.
 	if len(rest) == 0 { // last one
@@ -309,7 +309,7 @@ func (f *Filter) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 		cp := append(pp, nil) // place holder
 		for i := len(lcs) - 1; 0 <= i; i-- {
 			cp[len(pp)] = lcs[i]
-			locs = locateContinueFrag(locs, cp, stack[i], rest, max)
+			locs = locateContinueFrag(locs, cp, stack[i], root, rest, max)
 			if 0 < max && max <= len(locs) {
 				break
 			}

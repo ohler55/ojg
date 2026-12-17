@@ -23,13 +23,13 @@ func (f Descent) Append(buf []byte, bracket, first bool) []byte {
 	return buf
 }
 
-func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
+func (f Descent) locate(pp Expr, data, root any, rest Expr, max int) (locs []Expr) {
 	if len(rest) == 0 { // last one
 		loc := make(Expr, len(pp))
 		copy(loc, pp)
 		locs = append(locs, loc)
 	} else {
-		locs = locateContinueFrag(locs, pp, data, rest, max)
+		locs = locateContinueFrag(locs, pp, data, root, rest, max)
 	}
 	cp := append(pp, nil) // place holder
 	mx := max
@@ -43,7 +43,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 					break
 				}
 			}
-			locs = append(locs, f.locate(cp, v, rest, mx)...)
+			locs = append(locs, f.locate(cp, v, root, rest, mx)...)
 		}
 	case []any:
 		for i, v := range td {
@@ -54,7 +54,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 					break
 				}
 			}
-			locs = append(locs, f.locate(cp, v, rest, mx)...)
+			locs = append(locs, f.locate(cp, v, root, rest, mx)...)
 		}
 	case gen.Object:
 		for k, v := range td {
@@ -65,7 +65,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 					break
 				}
 			}
-			locs = append(locs, f.locate(cp, v, rest, mx)...)
+			locs = append(locs, f.locate(cp, v, root, rest, mx)...)
 		}
 	case gen.Array:
 		for i, v := range td {
@@ -76,7 +76,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 					break
 				}
 			}
-			locs = append(locs, f.locate(cp, v, rest, mx)...)
+			locs = append(locs, f.locate(cp, v, root, rest, mx)...)
 		}
 	case Keyed:
 		keys := td.Keys()
@@ -89,7 +89,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 					break
 				}
 			}
-			locs = append(locs, f.locate(cp, v, rest, mx)...)
+			locs = append(locs, f.locate(cp, v, root, rest, mx)...)
 		}
 	case Indexed:
 		size := td.Size()
@@ -102,7 +102,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 					break
 				}
 			}
-			locs = append(locs, f.locate(cp, v, rest, mx)...)
+			locs = append(locs, f.locate(cp, v, root, rest, mx)...)
 		}
 	case nil, bool, string, float64, float32, gen.Bool, gen.Float, gen.String,
 		int, uint, int8, int16, int32, int64, uint8, uint16, uint32, uint64, gen.Int:
@@ -129,7 +129,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 							break
 						}
 					}
-					locs = append(locs, f.locate(cp, rv.Interface(), rest, mx)...)
+					locs = append(locs, f.locate(cp, rv.Interface(), root, rest, mx)...)
 				}
 			}
 		case reflect.Slice, reflect.Array:
@@ -143,7 +143,7 @@ func (f Descent) locate(pp Expr, data any, rest Expr, max int) (locs []Expr) {
 							break
 						}
 					}
-					locs = append(locs, f.locate(cp, rv.Interface(), rest, mx)...)
+					locs = append(locs, f.locate(cp, rv.Interface(), root, rest, mx)...)
 				}
 			}
 		}
