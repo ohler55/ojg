@@ -3,10 +3,11 @@
 package gen
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ohler55/ojg"
 )
 
 // TimeFormat defines how time is encoded. Options are to use a time. layout
@@ -61,15 +62,9 @@ func (n Time) buildString(b *strings.Builder) {
 	case "", "nano":
 		b.WriteString(strconv.FormatInt(time.Time(n).UnixNano(), 10))
 	case "second":
-		// Decimal format but float is not accurate enough so build the output
-		// in two parts.
-		nano := time.Time(n).UnixNano()
-		secs := nano / int64(time.Second)
-		if 0 < nano {
-			_, _ = fmt.Fprintf(b, "%d.%09d", secs, nano-(secs*int64(time.Second)))
-		} else {
-			_, _ = fmt.Fprintf(b, "%d.%09d", secs, -nano+(secs*int64(time.Second)))
-		}
+		var buf [32]byte
+		opts := ojg.Options{TimeFormat: "second"}
+		b.Write(opts.AppendTime(buf[:0], time.Time(n), false))
 	default:
 		b.WriteString(`"`)
 		b.WriteString(time.Time(n).Format(TimeFormat))

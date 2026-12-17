@@ -19,6 +19,7 @@ type floatData struct {
 
 func TestFloat(t *testing.T) {
 	tm := time.Date(2020, time.April, 12, 16, 34, 04, 123456789, time.UTC)
+	future := time.Date(2500, 1, 1, 0, 0, 0, 123456789, time.UTC)
 	for _, d := range []floatData{
 		{value: 3, expect: 3.0},
 		{value: int8(3), expect: 3.0},
@@ -65,6 +66,9 @@ func TestFloat(t *testing.T) {
 		{value: gen.String("3x"), expect: 5.5, defaults: []float64{4.4, 5.5}},
 		{value: gen.Big("3.3"), expect: 3.3},
 
+		{value: future, expect: 16725225600.123456789},
+		{value: gen.Time(future), expect: 16725225600.123456789},
+		{value: time.Unix(-1, 999999999), expect: -1e-9},
 		{value: tm, expect: 1586709244.123456789},
 		{value: tm, expect: 5.5, defaults: []float64{4.4, 5.5}},
 		{value: gen.Time(tm), expect: 1586709244.123456789},
