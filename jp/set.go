@@ -122,6 +122,11 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 				}
 				if int(fi) == len(x)-1 { // last one
 					if value == delFlag {
+						if one {
+							if _, has = tv[string(tf)]; !has {
+								continue
+							}
+						}
 						delete(tv, string(tf))
 					} else {
 						tv[string(tf)] = value
@@ -169,6 +174,11 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 			case Keyed:
 				if int(fi) == len(x)-1 { // last one
 					if value == delFlag {
+						if one {
+							if _, has = tv.ValueForKey(string(tf)); !has {
+								continue
+							}
+						}
 						tv.RemoveValueForKey(string(tf))
 					} else {
 						tv.SetValueForKey(string(tf), value)
@@ -220,6 +230,11 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 				}
 				if int(fi) == len(x)-1 { // last one
 					if value == delFlag {
+						if one {
+							if _, has = tv[string(tf)]; !has {
+								continue
+							}
+						}
 						delete(tv, string(tf))
 					} else {
 						tv[string(tf)] = nodeValue
@@ -790,6 +805,11 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 						}
 						if int(fi) == len(x)-1 { // last one
 							if value == delFlag {
+								if one {
+									if _, has = tv[tu]; !has {
+										continue
+									}
+								}
 								delete(tv, tu)
 							} else {
 								tv[tu] = value
@@ -818,6 +838,11 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 					case Keyed:
 						if int(fi) == len(x)-1 { // last one
 							if value == delFlag {
+								if one {
+									if _, has = tv.ValueForKey(tu); !has {
+										continue
+									}
+								}
 								tv.RemoveValueForKey(tu)
 							} else {
 								tv.SetValueForKey(tu, value)
@@ -850,6 +875,11 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 						}
 						if int(fi) == len(x)-1 { // last one
 							if value == delFlag {
+								if one {
+									if _, has = tv[tu]; !has {
+										continue
+									}
+								}
 								delete(tv, tu)
 							} else {
 								tv[tu] = nodeValue
