@@ -1147,3 +1147,35 @@ func TestRecomposeNullElements(t *testing.T) {
 	tt.Nil(t, err, "Recompose [][]bool")
 	tt.Equal(t, "[[true false]]", fmt.Sprintf("%v", nested))
 }
+
+func TestRecomposeOverflow(t *testing.T) {
+	var i8 int8
+	_, err := alt.Recompose(int64(1000), &i8)
+	tt.NotNil(t, err, "Recompose int64(1000) into int8")
+	_, err = alt.Recompose(int64(127), &i8)
+	tt.Nil(t, err, "Recompose int64(127) into int8")
+	tt.Equal(t, int8(127), i8)
+
+	var u8 uint8
+	_, err = alt.Recompose(int64(-1), &u8)
+	tt.NotNil(t, err, "Recompose int64(-1) into uint8")
+
+	// Exact integer values at the type limits must not be rejected.
+	var i64 int64
+	_, err = alt.Recompose(int64(9223372036854775807), &i64)
+	tt.Nil(t, err, "Recompose int64 max")
+	tt.Equal(t, int64(9223372036854775807), i64)
+
+	var u64 uint64
+	_, err = alt.Recompose(uint64(18446744073709551615), &u64)
+	tt.Nil(t, err, "Recompose uint64 max")
+	tt.Equal(t, uint64(18446744073709551615), u64)
+
+	// Numbers too large for int64 arrive as json.Number.
+	u64 = 0
+	_, err = alt.Recompose(json.Number("18446744073709551615"), &u64)
+	tt.Nil(t, err, "Recompose json.Number uint64 max")
+	tt.Equal(t, uint64(18446744073709551615), u64)
+	_, err = alt.Recompose(json.Number("18446744073709551615"), &i64)
+	tt.NotNil(t, err, "Recompose json.Number uint64 max into int64")
+}
