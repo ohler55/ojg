@@ -28,6 +28,11 @@ type fragIndex int
 
 // Get the elements of the data identified by the path.
 func (x Expr) Get(data any) (results []any) {
+	return x.getRoot(data, data)
+}
+
+// getRoot is the same as Get but evaluates $ in a nested filter against root.
+func (x Expr) getRoot(data, root any) (results []any) {
 	if len(x) == 0 {
 		return
 	}
@@ -761,7 +766,7 @@ func (x Expr) Get(data any) (results []any) {
 			}
 		case *Filter:
 			before := len(stack)
-			ns, _ := tf.evalWithRoot(stack, prev, data)
+			ns, _ := tf.evalWithRoot(stack, prev, root)
 			stack, _ = ns.([]any)
 			if int(fi) == len(x)-1 { // last one
 				for i := len(stack) - 1; before <= i; i-- {
@@ -772,7 +777,7 @@ func (x Expr) Get(data any) (results []any) {
 				}
 			}
 		case MixedUnion:
-			got := tf.get(prev, data)
+			got := tf.get(prev, root)
 			if int(fi) == len(x)-1 { // last one
 				results = append(results, got...)
 			} else {
