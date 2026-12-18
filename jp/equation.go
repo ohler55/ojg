@@ -241,7 +241,7 @@ func Search(left, right *Equation) *Equation {
 func (e *Equation) Append(buf []byte, parens bool) []byte {
 	if e.o != nil {
 		switch e.o.code {
-		case not.code, length.code, count.code, value.code, match.code, search.code, group.code:
+		case not.code, length.code, count.code, value.code, match.code, search.code, group.code, userOpCode:
 			parens = false
 		}
 	}
@@ -264,7 +264,9 @@ func (e *Equation) Append(buf []byte, parens bool) []byte {
 		case length.code, count.code, value.code:
 			buf = append(buf, e.o.name...)
 			buf = append(buf, '(')
-			buf = e.appendValue(buf, e.left.result)
+			// The argument can be a function call such as value(@.a) which
+			// has no result of its own, so it is written as an equation.
+			buf = e.left.Append(buf, false)
 			buf = append(buf, ')')
 		case match.code, search.code:
 			buf = append(buf, e.o.name...)
@@ -272,6 +274,15 @@ func (e *Equation) Append(buf []byte, parens bool) []byte {
 			buf = e.left.Append(buf, false)
 			buf = append(buf, ',', ' ')
 			buf = e.right.Append(buf, false)
+			buf = append(buf, ')')
+		case userOpCode:
+			buf = append(buf, e.o.name...)
+			buf = append(buf, '(')
+			buf = e.left.Append(buf, false)
+			if 1 < e.o.cnt {
+				buf = append(buf, ',', ' ')
+				buf = e.right.Append(buf, false)
+			}
 			buf = append(buf, ')')
 		case group.code:
 			if e.left != nil {

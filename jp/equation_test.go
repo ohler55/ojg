@@ -137,3 +137,57 @@ func TestEquationAppendPrecedence(t *testing.T) {
 	)
 	tt.Equal(t, "(@.a == 1 && (@.b == 2 || @.c == 3))", eq.String())
 }
+
+func TestEquationStringFunctionCalls(t *testing.T) {
+	jp.RegisterUnaryFunction("twice", false, func(v any) any {
+		if n, ok := v.(int64); ok {
+			return n * 2
+		}
+		return nil
+	})
+	jp.RegisterBinaryFunction("pluss", false, false, func(l, r any) any {
+		a, aOK := l.(int64)
+		b, bOK := r.(int64)
+		if aOK && bOK {
+			return a + b
+		}
+		return nil
+	})
+	ab := map[string]any{"a": "abc"}
+	xy := map[string]any{"x": int64(2), "y": int64(1)}
+	for _, tm := range []struct {
+		src, expect string
+		match       bool
+		data        any
+	}{
+		// The argument of length can be a function call or an operation.
+		{"length(value(@.a)) == 3", "(length(value(@.a)) == 3)", true, ab},
+		{"length(value(@.a)) == 4", "(length(value(@.a)) == 4)", false, ab},
+		{"length(length(length(@.a))) > 1", "(length(length(length(@.a))) > 1)", false, ab},
+		{"length(@.a + 'd') == 4", "(length(@.a + 'd') == 4)", true, ab},
+		{"value(@.a) == 'abc' && length(value(@.a)) == 3", "(value(@.a) == 'abc' && length(value(@.a)) == 3)", true, ab},
+		// A registered function is written as a call.
+		{"twice(@.x) == 4", "(twice(@.x) == 4)", true, xy},
+		{"twice(@.x)", "twice(@.x)", false, xy}, // a bare call is not a test
+		{"twice(@.a.b) == 2", "(twice(@.a.b) == 2)", true, map[string]any{"a": map[string]any{"b": int64(1)}}},
+		{"twice(@.x * 2) == 8", "(twice(@.x * 2) == 8)", true, xy},
+		{"pluss(@.x, @.y) == 3", "(pluss(@.x, @.y) == 3)", true, xy},
+		{"pluss(twice(@.x), 1) == 5", "(pluss(twice(@.x), 1) == 5)", true, xy},
+		{"pluss(@.s, 'a,b(c)') == 3", "(pluss(@.s, 'a,b(c)') == 3)", false, map[string]any{"s": "a,b(c)"}},
+		{"twice(@.x) == 4 && @.a == 'abc'", "(twice(@.x) == 4 && @.a == 'abc')", true, map[string]any{"x": int64(2), "a": "abc"}},
+		{"!(twice(@.x) == 4)", "!(twice(@.x) == 4)", false, xy},
+		// A registered function and a built-in function as the argument of each other.
+		{"twice(length(@.a)) == 6", "(twice(length(@.a)) == 6)", true, ab},
+		{"length(twice(@.x)) == 0", "(length(twice(@.x)) == 0)", false, xy},
+	} {
+		eq := jp.MustParseEquation(tm.src)
+		s := eq.String()
+		tt.Equal(t, tm.expect, s)
+		// The written form parses again, writes itself the same way, and
+		// gives the same result as the original.
+		round := jp.MustParseEquation(s)
+		tt.Equal(t, s, round.String())
+		tt.Equal(t, tm.match, eq.Script().Match(tm.data))
+		tt.Equal(t, tm.match, round.Script().Match(tm.data))
+	}
+}
