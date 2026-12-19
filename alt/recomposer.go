@@ -568,8 +568,9 @@ func convertNumeric(v any, rv reflect.Value) {
 		case reflect.Float32:
 			// Round first: a value slightly above MaxFloat32 that
 			// rounds back to it (as json.Marshal of MaxFloat32
-			// writes) fits.
-			if math.IsInf(float64(float32(f)), 0) {
+			// writes) fits. A real Inf also fits, as it did
+			// before the overflow check.
+			if math.IsInf(float64(float32(f)), 0) && !math.IsInf(f, 0) {
 				overflow()
 			}
 		}

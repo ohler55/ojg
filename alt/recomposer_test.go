@@ -1198,6 +1198,16 @@ func TestRecomposeOverflowBoundaries(t *testing.T) {
 	_, err = alt.Recompose(1e40, &f32)
 	tt.NotNil(t, err, "Recompose 1e40 into float32")
 
+	// A real Inf fits a float32, as it did before the overflow
+	// check, so an infinite float32 field survives a
+	// Decompose/Recompose round trip.
+	_, err = alt.Recompose(math.Inf(1), &f32)
+	tt.Nil(t, err, "Recompose +Inf into float32")
+	tt.Equal(t, float32(math.Inf(1)), f32)
+	_, err = alt.Recompose(math.Inf(-1), &f32)
+	tt.Nil(t, err, "Recompose -Inf into float32")
+	tt.Equal(t, float32(math.Inf(-1)), f32)
+
 	// A float64 target accepts any float64 value.
 	var f64 float64
 	_, err = alt.Recompose(1.5, &f64)
