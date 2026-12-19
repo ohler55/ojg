@@ -117,6 +117,16 @@ func TestUnmarshalOverflow(t *testing.T) {
 	var f32 float32
 	tt.NotNil(t, oj.Unmarshal([]byte(`1e40`), &f32))
 
+	// MaxInt64 arrives as float64 1<<63 and must be accepted, while
+	// the first integer above it arrives as json.Number and errors.
+	i64 = 0
+	tt.Nil(t, oj.Unmarshal([]byte(`9223372036854775807`), &i64))
+	tt.Equal(t, int64(9223372036854775807), i64)
+
+	// The largest float32 as json.Marshal writes it must round-trip.
+	tt.Nil(t, oj.Unmarshal([]byte(`3.4028235e+38`), &f32))
+	tt.Equal(t, float32(3.4028234663852886e+38), f32)
+
 	type Small struct {
 		A int8 `json:"a"`
 		B int8 `json:"b,string"`

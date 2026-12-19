@@ -5,6 +5,7 @@ package alt_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -1178,4 +1179,55 @@ func TestRecomposeOverflow(t *testing.T) {
 	tt.Equal(t, uint64(18446744073709551615), u64)
 	_, err = alt.Recompose(json.Number("18446744073709551615"), &i64)
 	tt.NotNil(t, err, "Recompose json.Number uint64 max into int64")
+}
+
+func TestRecomposeOverflowBoundaries(t *testing.T) {
+	// A float64 of exactly 1<<63 is how MaxInt64 arrives from
+	// oj.Unmarshal; it must be accepted as MaxInt64.
+	var i64 int64
+	_, err := alt.Recompose(float64(1<<63), &i64)
+	tt.Nil(t, err, "Recompose float64(1<<63) into int64")
+	tt.Equal(t, int64(9223372036854775807), i64)
+
+	// The largest float32, written as json.Marshal writes it, must
+	// round-trip instead of overflowing.
+	var f32 float32
+	_, err = alt.Recompose(3.4028235e+38, &f32)
+	tt.Nil(t, err, "Recompose MaxFloat32 literal into float32")
+	tt.Equal(t, float32(math.MaxFloat32), f32)
+	_, err = alt.Recompose(1e40, &f32)
+	tt.NotNil(t, err, "Recompose 1e40 into float32")
+
+	// A float64 target accepts any float64 value.
+	var f64 float64
+	_, err = alt.Recompose(1.5, &f64)
+	tt.Nil(t, err, "Recompose 1.5 into float64")
+	tt.Equal(t, 1.5, f64)
+}
+
+func TestRecomposeOverflowCoverage(t *testing.T) {
+	var u8 uint8
+	_, err := alt.Recompose(uint64(256), &u8)
+	tt.NotNil(t, err, "Recompose uint64(256) into uint8")
+	_, err = alt.Recompose(uint64(255), &u8)
+	tt.Nil(t, err, "Recompose uint64(255) into uint8")
+	tt.Equal(t, uint8(255), u8)
+
+	var i8 int8
+	_, err = alt.Recompose(1000.0, &i8)
+	tt.NotNil(t, err, "Recompose 1000.0 into int8")
+	_, err = alt.Recompose(-1.0, &u8)
+	tt.NotNil(t, err, "Recompose -1.0 into uint8")
+	_, err = alt.Recompose(100.0, &u8)
+	tt.Nil(t, err, "Recompose 100.0 into uint8")
+	tt.Equal(t, uint8(100), u8)
+
+	// Integer sources into float targets always fit.
+	var f32 float32
+	_, err = alt.Recompose(int64(-5), &f32)
+	tt.Nil(t, err, "Recompose int64(-5) into float32")
+	tt.Equal(t, float32(-5), f32)
+	_, err = alt.Recompose(uint64(5), &f32)
+	tt.Nil(t, err, "Recompose uint64(5) into float32")
+	tt.Equal(t, float32(5), f32)
 }

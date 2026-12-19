@@ -536,11 +536,9 @@ func convertNumeric(v any, rv reflect.Value) {
 			if i < 0 || rv.OverflowUint(uint64(i)) {
 				overflow()
 			}
-		case reflect.Float32, reflect.Float64:
-			if rv.OverflowFloat(float64(i)) {
-				overflow()
-			}
 		}
+		// Float targets need no check: every int64 is within
+		// float32 range.
 	}
 	checkUint := func(u uint64) {
 		switch rv.Kind() {
@@ -552,11 +550,9 @@ func convertNumeric(v any, rv reflect.Value) {
 			if rv.OverflowUint(u) {
 				overflow()
 			}
-		case reflect.Float32, reflect.Float64:
-			if rv.OverflowFloat(float64(u)) {
-				overflow()
-			}
 		}
+		// Float targets need no check: every uint64 is within
+		// float32 range.
 	}
 	checkFloat := func(f float64) {
 		bits := rv.Type().Bits()
@@ -569,11 +565,15 @@ func convertNumeric(v any, rv reflect.Value) {
 			if f < 0 || math.Ldexp(1, bits) <= f {
 				overflow()
 			}
-		case reflect.Float32, reflect.Float64:
-			if rv.OverflowFloat(f) {
+		case reflect.Float32:
+			// Round first: a value slightly above MaxFloat32 that
+			// rounds back to it (as json.Marshal of MaxFloat32
+			// writes) fits.
+			if math.IsInf(float64(float32(f)), 0) {
 				overflow()
 			}
 		}
+		// A float64 target needs no check: every float64 fits.
 	}
 	if jn, ok := v.(json.Number); ok {
 		// Numbers too large for int64 arrive as json.Number.
@@ -596,6 +596,15 @@ func convertNumeric(v any, rv reflect.Value) {
 		return
 	}
 	vv := reflect.ValueOf(v)
+	if rv.CanInt() && rv.Type().Bits() == 64 && vv.CanFloat() && vv.Float() == 1<<63 {
+		// oj.Unmarshal reads integers as float64, so MaxInt64 (and
+		// the top values below it) arrive rounded to exactly 1<<63.
+		// Integers above MaxInt64 arrive as json.Number and are
+		// handled above, so this float can be taken as MaxInt64,
+		// as encoding/json does.
+		rv.SetInt(math.MaxInt64)
+		return
+	}
 	switch vv.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		checkInt(vv.Int())
