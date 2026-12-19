@@ -509,13 +509,112 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		rv.Set(reflect.ValueOf(v))
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
-		reflect.Float32, reflect.Float64,
-		reflect.String:
+		reflect.Float32, reflect.Float64:
+		convertNumeric(v, rv)
+	case reflect.String:
 		rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
 
 	default:
 		panic(fmt.Errorf("can not convert (%T)%v to a %s", v, v, rv.Type()))
 	}
+}
+
+// convertNumeric sets rv from a numeric value, panicking (recovered by the
+// caller as an error) when the value does not fit the target type instead
+// of silently wrapping, the same as encoding/json.
+func convertNumeric(v any, rv reflect.Value) {
+	overflow := func() {
+		panic(fmt.Errorf("number %v overflows %s", v, rv.Type()))
+	}
+	checkInt := func(i int64) {
+		switch rv.Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			if rv.OverflowInt(i) {
+				overflow()
+			}
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+			if i < 0 || rv.OverflowUint(uint64(i)) {
+				overflow()
+			}
+		}
+		// Float targets need no check: every int64 is within
+		// float32 range.
+	}
+	checkUint := func(u uint64) {
+		switch rv.Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			if math.MaxInt64 < u || rv.OverflowInt(int64(u)) {
+				overflow()
+			}
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+			if rv.OverflowUint(u) {
+				overflow()
+			}
+		}
+		// Float targets need no check: every uint64 is within
+		// float32 range.
+	}
+	checkFloat := func(f float64) {
+		bits := rv.Type().Bits()
+		switch rv.Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			if f < -math.Ldexp(1, bits-1) || math.Ldexp(1, bits-1) <= f {
+				overflow()
+			}
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+			if f < 0 || math.Ldexp(1, bits) <= f {
+				overflow()
+			}
+		case reflect.Float32:
+			// Round first: a value slightly above MaxFloat32 that
+			// rounds back to it (as json.Marshal of MaxFloat32
+			// writes) fits. A real Inf also fits, as it did
+			// before the overflow check.
+			if math.IsInf(float64(float32(f)), 0) && !math.IsInf(f, 0) {
+				overflow()
+			}
+		}
+		// A float64 target needs no check: every float64 fits.
+	}
+	if jn, ok := v.(json.Number); ok {
+		// Numbers too large for int64 arrive as json.Number.
+		if i, err := jn.Int64(); err == nil {
+			checkInt(i)
+			rv.Set(reflect.ValueOf(i).Convert(rv.Type()))
+		} else if u, uerr := strconv.ParseUint(jn.String(), 10, 64); uerr == nil {
+			checkUint(u)
+			rv.Set(reflect.ValueOf(u).Convert(rv.Type()))
+		} else if rv.Kind() == reflect.Float32 || rv.Kind() == reflect.Float64 {
+			if f, ferr := jn.Float64(); ferr == nil {
+				checkFloat(f)
+				rv.Set(reflect.ValueOf(f).Convert(rv.Type()))
+			} else {
+				panic(ferr)
+			}
+		} else {
+			panic(err)
+		}
+		return
+	}
+	vv := reflect.ValueOf(v)
+	if rv.CanInt() && rv.Type().Bits() == 64 && vv.CanFloat() && vv.Float() == 1<<63 {
+		// oj.Unmarshal reads integers as float64, so MaxInt64 (and
+		// the top values below it) arrive rounded to exactly 1<<63.
+		// Integers above MaxInt64 arrive as json.Number and are
+		// handled above, so this float can be taken as MaxInt64,
+		// as encoding/json does.
+		rv.SetInt(math.MaxInt64)
+		return
+	}
+	switch vv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		checkInt(vv.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		checkUint(vv.Uint())
+	case reflect.Float32, reflect.Float64:
+		checkFloat(vv.Float())
+	}
+	rv.Set(vv.Convert(rv.Type()))
 }
 
 func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, parent string) {
@@ -538,34 +637,22 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		if s, ok := v.(string); ok && sf != nil && strings.Contains(sf.Tag.Get("json"), ",string") {
 			if i, err := strconv.Atoi(s); err == nil {
-				rv.Set(reflect.ValueOf(i).Convert(rv.Type()))
-			} else {
-				panic(err)
-			}
-		} else if jn, jok := v.(json.Number); jok {
-			if i, err := jn.Int64(); err == nil {
-				rv.Set(reflect.ValueOf(i).Convert(rv.Type()))
+				convertNumeric(i, rv)
 			} else {
 				panic(err)
 			}
 		} else {
-			rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
+			convertNumeric(v, rv)
 		}
 	case reflect.Float32, reflect.Float64:
 		if s, ok := v.(string); ok && sf != nil && strings.Contains(sf.Tag.Get("json"), ",string") {
 			if f, err := strconv.ParseFloat(s, 64); err == nil {
-				rv.Set(reflect.ValueOf(f).Convert(rv.Type()))
-			} else {
-				panic(err)
-			}
-		} else if jn, jok := v.(json.Number); jok {
-			if f, err := jn.Float64(); err == nil {
-				rv.Set(reflect.ValueOf(f).Convert(rv.Type()))
+				convertNumeric(f, rv)
 			} else {
 				panic(err)
 			}
 		} else {
-			rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
+			convertNumeric(v, rv)
 		}
 	case reflect.String:
 		rv.Set(reflect.ValueOf(v).Convert(rv.Type()))

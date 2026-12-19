@@ -86,3 +86,58 @@ func TestUnmarshalArray(t *testing.T) {
 	tt.Equal(t, 2, tri[1])
 	tt.Equal(t, 3, tri[2])
 }
+
+func TestUnmarshalOverflow(t *testing.T) {
+	var i8 int8
+	tt.NotNil(t, oj.Unmarshal([]byte(`1000`), &i8))
+	tt.NotNil(t, oj.Unmarshal([]byte(`128`), &i8))
+	tt.NotNil(t, oj.Unmarshal([]byte(`-129`), &i8))
+	tt.Nil(t, oj.Unmarshal([]byte(`127`), &i8))
+	tt.Equal(t, int8(127), i8)
+	tt.Nil(t, oj.Unmarshal([]byte(`-128`), &i8))
+	tt.Equal(t, int8(-128), i8)
+
+	var u8 uint8
+	tt.NotNil(t, oj.Unmarshal([]byte(`-1`), &u8))
+	tt.NotNil(t, oj.Unmarshal([]byte(`256`), &u8))
+	tt.Nil(t, oj.Unmarshal([]byte(`255`), &u8))
+	tt.Equal(t, uint8(255), u8)
+
+	// Unmarshal parses numbers as float64, so the largest exact integer
+	// that can be checked here is bounded by float64 precision.
+	var i64 int64
+	tt.Nil(t, oj.Unmarshal([]byte(`9007199254740992`), &i64))
+	tt.Equal(t, int64(9007199254740992), i64)
+	tt.NotNil(t, oj.Unmarshal([]byte(`9223372036854775808`), &i64))
+
+	var u64 uint64
+	tt.NotNil(t, oj.Unmarshal([]byte(`-1`), &u64))
+	tt.NotNil(t, oj.Unmarshal([]byte(`18446744073709551616`), &u64))
+
+	var f32 float32
+	tt.NotNil(t, oj.Unmarshal([]byte(`1e40`), &f32))
+
+	// MaxInt64 arrives as float64 1<<63 and must be accepted, while
+	// the first integer above it arrives as json.Number and errors.
+	i64 = 0
+	tt.Nil(t, oj.Unmarshal([]byte(`9223372036854775807`), &i64))
+	tt.Equal(t, int64(9223372036854775807), i64)
+
+	// The largest float32 as json.Marshal writes it must round-trip.
+	tt.Nil(t, oj.Unmarshal([]byte(`3.4028235e+38`), &f32))
+	tt.Equal(t, float32(3.4028234663852886e+38), f32)
+
+	type Small struct {
+		A int8 `json:"a"`
+		B int8 `json:"b,string"`
+	}
+	var small Small
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"a":1000}`), &small))
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"b":"1000"}`), &small))
+	tt.Nil(t, oj.Unmarshal([]byte(`{"a":100,"b":"100"}`), &small))
+	tt.Equal(t, int8(100), small.A)
+	tt.Equal(t, int8(100), small.B)
+
+	var list []int8
+	tt.NotNil(t, oj.Unmarshal([]byte(`[1000]`), &list))
+}
