@@ -441,7 +441,9 @@ var (
 		{path: "[3:3]", expect: []any{nil}, data: []int{0, 1, 2, 3, 4}},
 		{path: "$.*[0]", expect: []any{3}, data: &Any{X: []any{3}}},
 		{path: "$[1:2]", expect: []any{2}, data: []int{1, 2, 3}},
-		{path: "$[1:1][0]", expect: []any{gen.Int(2)},
+		{path: "$[1:1][0]", expect: []any{nil},
+			data: []gen.Array{{gen.Int(1)}, {gen.Int(2)}, {gen.Int(3)}}},
+		{path: "$[1:2][0]", expect: []any{gen.Int(2)},
 			data: []gen.Array{{gen.Int(1)}, {gen.Int(2)}, {gen.Int(3)}}},
 		{path: "$.*", expect: []any{nil}, data: &one},
 		{path: "['a',-1]", expect: []any{3}, data: []any{1, 2, 3}},
@@ -1616,6 +1618,19 @@ func TestGetReflectedSliceSteps(t *testing.T) {
 	tt.Equal(t, []any{5, 3, 1}, jp.MustParseString("[::-2]").Get(data[:]))
 	rows := []map[string]int{{"x": 1}, {"x": 2}, {"x": 3}, {"x": 4}}
 	tt.Equal(t, []any{4, 2}, jp.MustParseString("[::-2].x").Get(rows))
+	tt.Equal(t, 4, jp.MustParseString("[::-2].x").First(rows))
+}
+
+func TestFirstFoundReflectedSlice(t *testing.T) {
+	rows := [3]map[string]any{{}, {"x": nil}, {"x": 3}}
+	v, found := jp.MustParseString("[:].x").FirstFound(rows)
+	tt.Equal(t, true, found)
+	tt.Nil(t, v)
+	tt.Equal(t, 3, jp.MustParseString("[::2].x").First(rows))
+	tt.Nil(t, jp.MustParseString("[2:3:0].x").First(rows))
+
+	groups := [][]map[string]int{{{}, {}}, {{"x": 1}, {"x": 2}}}
+	tt.Equal(t, 2, jp.MustParseString("[:][::-1].x").First(groups))
 }
 
 func BenchmarkGetReflectedSlice(b *testing.B) {
