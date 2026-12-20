@@ -835,6 +835,10 @@ func (x Expr) FirstFound(data any) (any, bool) {
 	if len(x) == 0 {
 		return nil, false
 	}
+	type sliceCursor struct {
+		value           reflect.Value
+		next, end, step int
+	}
 	var (
 		v    any
 		prev any
@@ -1510,38 +1514,33 @@ func (x Expr) FirstFound(data any) (any, bool) {
 					}
 				}
 			default:
-				start := tf[0]
-				if int(fi) == len(x)-1 { // last one
+				cur, ok := tv.(*sliceCursor)
+				if !ok {
 					rv := reflect.Indirect(reflect.ValueOf(tv))
-					switch rv.Kind() {
-					case reflect.Slice, reflect.Array:
-						var step int
-						start, _, step = tf.startEndStep(rv.Len())
-						if step == 0 {
-							continue
-						}
+					if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
+						continue
 					}
-				}
-				if start == SliceNotSet {
-					start = 0
-				}
-				if v, has = reflectGetNth(tv, start); has {
+					start, end, step := tf.startEndStep(rv.Len())
+					if step == 0 {
+						continue
+					}
 					if int(fi) == len(x)-1 { // last one
-						return v, true
-					}
-					switch v.(type) {
-					case nil, bool, string, float64, float32, gen.Bool, gen.Float, gen.String,
-						int, uint, int8, int16, int32, int64, uint8, uint16, uint32, uint64, gen.Int:
-					case map[string]any, []any, gen.Object, gen.Array, Keyed, Indexed:
-						stack = append(stack, v)
-					default:
-						if rt := reflect.TypeOf(v); rt != nil {
-							switch rt.Kind() {
-							case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Array, reflect.Map:
-								stack = append(stack, v)
-							}
+						if v, has = reflectGetNth(tv, start); has {
+							return v, true
 						}
+						continue
 					}
+					cur = &sliceCursor{value: rv, next: start, end: end, step: step}
+				}
+				item := cur.value.Index(cur.next)
+				if cur.next != cur.end {
+					// Resume this slice only if the rest of the path fails.
+					cur.next += cur.step
+					stack[len(stack)-1] = cur
+					stack = append(stack, fi)
+				}
+				if item.CanInterface() {
+					stack = stackAddValue(stack, item.Interface())
 				}
 			}
 		case *Filter:
