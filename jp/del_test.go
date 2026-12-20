@@ -30,6 +30,8 @@ var (
 		{path: "[*]", data: `[1,2,3]`, expect: `[null,null,null]`},
 		{path: "a[0]", data: `{}`, expect: `{}`},
 		{path: "a[1,2]", data: `{"a":[0,1,2,3]}`, expect: `{"a":[0,null,null,3]}`},
+		{path: "[0,3]", data: `[1]`, expect: `[null]`},
+		{path: "[*]['a',3]", data: `[{"a":1},[]]`, expect: `[{},[]]`},
 		{path: "['a','b']", data: `{"a":1,"b":2,"c":3}`, expect: `{"c":3}`},
 
 		{path: "", data: `{}`, err: "can not delete with an empty expression"},
@@ -49,6 +51,8 @@ var (
 		{path: "..a", data: `{"x":{"a":1,"b":2}}`, expect: `{"x":{"b":2}}`},
 		{path: "a[0]", data: `{}`, expect: `{}`},
 		{path: "a[1,2]", data: `{"a":[0,1,2,3]}`, expect: `{"a":[0,null,2,3]}`},
+		{path: "[3,0]", data: `[1]`, expect: `[null]`},
+		{path: "[*][3,'a']", data: `[[],{"a":1}]`, expect: `[[],{}]`},
 		{path: "['a','b']", data: `{"a":1,"b":2,"c":3}`, expect: `{"b":2,"c":3}`},
 
 		{path: "", data: `{}`, err: "can not delete with an empty expression"},

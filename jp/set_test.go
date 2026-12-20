@@ -62,6 +62,9 @@ var (
 		{path: "['a','b'].x", data: "[null]", value: 3, expect: `[null]`},
 		{path: "['a','b'].x", data: `{"a":null}`, value: 3, expect: `{"a":null}`},
 		{path: "a[1,2]", data: `{"a":[0,1,2,3]}`, value: 5, expect: `{"a":[0,5,5,3]}`},
+		{path: "[0,3]", data: `[1]`, value: 5, expect: `[5]`},
+		{path: "[-5,0]", data: `[1]`, value: 5, expect: `[5]`},
+		{path: "[*]['a',3]", data: `[{},[]]`, value: 5, expect: `[{"a":5},[]]`},
 		{path: "['a','b']", data: `{"a":1,"b":2,"c":3}`, value: 5, expect: `{"a":5,"b":5,"c":3}`},
 
 		{path: "", data: `{}`, value: 3, err: "can not set with an empty expression"},
@@ -105,6 +108,8 @@ var (
 		{path: "['a','b'].x", data: "[null]", value: 3, expect: `[null]`},
 		{path: "['a','b'].x", data: `{"a":null}`, value: 3, expect: `{"a":null}`},
 		{path: "a[1,2]", data: `{"a":[0,1,2,3]}`, value: 5, expect: `{"a":[0,5,2,3]}`},
+		{path: "[3,0]", data: `[1]`, value: 5, expect: `[5]`},
+		{path: "[*][3,'a']", data: `[[],{}]`, value: 5, expect: `[[],{"a":5}]`},
 		{path: "['a','b']", data: `{"a":1,"b":2,"c":3}`, value: 5, expect: `{"a":5,"b":2,"c":3}`},
 
 		{path: "", data: `{}`, value: 3, err: "can not set with an empty expression"},
