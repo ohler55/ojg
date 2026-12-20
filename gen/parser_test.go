@@ -4,6 +4,7 @@ package gen_test
 
 import (
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"testing"
@@ -191,6 +192,37 @@ func TestParseString(t *testing.T) {
 		} else {
 			tt.Nil(t, err, d.src)
 			tt.Equal(t, d.value, v, ": ", d.src)
+		}
+	}
+}
+
+func TestParserEndOfInputErrorColumn(t *testing.T) {
+	// An input that ends with a newline has its end at column 1 of the
+	// next line.
+	for _, d := range []struct{ src, expect string }{
+		{"{\n  \"a\":\n", "incomplete JSON at 3:1"},
+		{"[\n    1,\n", "incomplete JSON at 3:1"},
+		{"[\n  [\n", "incomplete JSON at 3:1"},
+		{"[\"abc\",\n", "incomplete JSON at 2:1"},
+		{"[\n 1\n", "incomplete JSON at 3:1"},
+		// More than one read of the 4096 byte reader buffer.
+		{"[" + strings.Repeat(" ", 5000) + "\n  [\n", "incomplete JSON at 3:1"},
+		{"[\n" + strings.Repeat(" ", 5000) + "[\n    1", "incomplete JSON at 3:6"},
+	} {
+		var p gen.Parser
+		_, err := p.Parse([]byte(d.src))
+		if err == nil || err.Error() != d.expect {
+			t.Errorf("Parse %q: expected %q, got %v", d.src, d.expect, err)
+		}
+		for _, r := range []io.Reader{
+			strings.NewReader(d.src),
+			iotest.OneByteReader(strings.NewReader(d.src)),
+			iotest.DataErrReader(strings.NewReader(d.src)), // io.EOF comes with the last bytes
+		} {
+			_, err = p.ParseReader(r)
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("ParseReader %q: expected %q, got %v", d.src, d.expect, err)
+			}
 		}
 	}
 }

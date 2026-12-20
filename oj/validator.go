@@ -346,7 +346,7 @@ func (p *Validator) validateBuffer(buf []byte, last bool) error {
 	// A valid finishing map is one byte longer than the maps that expect a
 	// value, and the buffer has to hold at least one value.
 	if last && (0 < len(p.stack) || len(p.mode) == 256 || !p.started) {
-		return p.newError(off, "incomplete JSON")
+		return p.newError(len(buf), "incomplete JSON")
 	}
 	return nil
 }

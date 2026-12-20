@@ -474,10 +474,10 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 	}
 	if last {
 		if 0 < len(t.starts) {
-			t.newError(off, "not closed")
+			t.newError(len(buf), "not closed")
 		}
 		if len(t.mode) == 256 { // valid finishing maps are one byte longer
-			t.newError(off, "incomplete JSON")
+			t.newError(len(buf), "incomplete JSON")
 		}
 		switch t.mode[256] {
 		case 'n': // number
