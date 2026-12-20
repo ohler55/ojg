@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"testing"
@@ -257,21 +258,54 @@ func TestParserEndOfInputErrorColumn(t *testing.T) {
 		{"[\n  [\n", "incomplete JSON at 3:1"},
 		{"[\"abc\",\n", "incomplete JSON at 2:1"},
 		{"[\n 1\n", "incomplete JSON at 3:1"},
+		// More than one read of the 4096 byte reader buffer.
+		{"[" + strings.Repeat(" ", 5000) + "\n  [\n", "incomplete JSON at 3:1"},
+		{"[\n" + strings.Repeat(" ", 5000) + "[\n    1", "incomplete JSON at 3:6"},
 	} {
 		var p oj.Parser
 		_, err := p.Parse([]byte(d.src))
 		if err == nil || err.Error() != d.expect {
 			t.Errorf("Parse %q: expected %q, got %v", d.src, d.expect, err)
 		}
+		for _, r := range []io.Reader{
+			strings.NewReader(d.src),
+			iotest.OneByteReader(strings.NewReader(d.src)),
+			iotest.DataErrReader(strings.NewReader(d.src)), // io.EOF comes with the last bytes
+		} {
+			_, err = p.ParseReader(r)
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("ParseReader %q: expected %q, got %v", d.src, d.expect, err)
+			}
+		}
 		var toker oj.Tokenizer
 		err = toker.Parse([]byte(d.src), &oj.ZeroHandler{})
 		if err == nil || err.Error() != d.expect {
 			t.Errorf("Tokenizer %q: expected %q, got %v", d.src, d.expect, err)
 		}
+		for _, r := range []io.Reader{
+			strings.NewReader(d.src),
+			iotest.OneByteReader(strings.NewReader(d.src)),
+			iotest.DataErrReader(strings.NewReader(d.src)), // io.EOF comes with the last bytes
+		} {
+			err = toker.Load(r, &oj.ZeroHandler{})
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("Load %q: expected %q, got %v", d.src, d.expect, err)
+			}
+		}
 		var v oj.Validator
 		err = v.Validate([]byte(d.src))
 		if err == nil || err.Error() != d.expect {
 			t.Errorf("Validate %q: expected %q, got %v", d.src, d.expect, err)
+		}
+		for _, r := range []io.Reader{
+			strings.NewReader(d.src),
+			iotest.OneByteReader(strings.NewReader(d.src)),
+			iotest.DataErrReader(strings.NewReader(d.src)), // io.EOF comes with the last bytes
+		} {
+			err = v.ValidateReader(r)
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("ValidateReader %q: expected %q, got %v", d.src, d.expect, err)
+			}
 		}
 	}
 }

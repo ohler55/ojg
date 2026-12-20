@@ -5,6 +5,7 @@ package sen_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -491,16 +492,39 @@ func TestParserEndOfInputErrorColumn(t *testing.T) {
 		{"[\n  [\n", "not closed at 3:1"},
 		{"[\"abc\",\n", "not closed at 2:1"},
 		{"[\n 1\n", "not closed at 3:1"},
+		// More than one read of the 4096 byte reader buffer.
+		{"[" + strings.Repeat(" ", 5000) + "\n  [\n", "not closed at 3:1"},
+		{"[\n" + strings.Repeat(" ", 5000) + "[\n    1", "not closed at 3:6"},
 	} {
 		var p sen.Parser
 		_, err := p.Parse([]byte(d.src))
 		if err == nil || err.Error() != d.expect {
 			t.Errorf("Parse %q: expected %q, got %v", d.src, d.expect, err)
 		}
+		for _, r := range []io.Reader{
+			strings.NewReader(d.src),
+			iotest.OneByteReader(strings.NewReader(d.src)),
+			iotest.DataErrReader(strings.NewReader(d.src)), // io.EOF comes with the last bytes
+		} {
+			_, err = p.ParseReader(r)
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("ParseReader %q: expected %q, got %v", d.src, d.expect, err)
+			}
+		}
 		var toker sen.Tokenizer
 		err = toker.Parse([]byte(d.src), &oj.ZeroHandler{})
 		if err == nil || err.Error() != d.expect {
 			t.Errorf("Tokenizer %q: expected %q, got %v", d.src, d.expect, err)
+		}
+		for _, r := range []io.Reader{
+			strings.NewReader(d.src),
+			iotest.OneByteReader(strings.NewReader(d.src)),
+			iotest.DataErrReader(strings.NewReader(d.src)), // io.EOF comes with the last bytes
+		} {
+			err = toker.Load(r, &oj.ZeroHandler{})
+			if err == nil || err.Error() != d.expect {
+				t.Errorf("Load %q: expected %q, got %v", d.src, d.expect, err)
+			}
 		}
 	}
 }
