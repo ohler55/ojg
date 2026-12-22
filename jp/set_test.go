@@ -5,6 +5,7 @@ package jp_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/ohler55/ojg/gen"
 	"github.com/ohler55/ojg/jp"
@@ -966,4 +967,11 @@ func TestSetStructPtrNil(t *testing.T) {
 	data := A{B: 1}
 	_ = jp.C("b").Set(&data, nil)
 	tt.Nil(t, data.B)
+}
+
+func TestExprSetNodeNamedValue(t *testing.T) {
+	data := gen.Object{}
+	err := jp.C("a").Set(data, time.Second)
+	tt.Nil(t, err)
+	tt.Equal(t, gen.Object{"a": gen.Int(1000000000)}, data)
 }
