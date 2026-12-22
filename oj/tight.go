@@ -243,6 +243,8 @@ func (wr *Writer) tightSlice(rv reflect.Value, si *sinfo) {
 			rm = rm.Elem()
 		}
 		switch rm.Kind() {
+		case reflect.Invalid: // nil pointer
+			wr.buf = append(wr.buf, "null"...)
 		case reflect.Struct:
 			wr.tightStruct(rm, si)
 		case reflect.Slice, reflect.Array:
@@ -278,6 +280,9 @@ func (wr *Writer) tightMap(rv reflect.Value, si *sinfo) {
 			rm = rm.Elem()
 		}
 		switch rm.Kind() {
+		case reflect.Invalid: // nil pointer
+			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
+			wr.buf = append(wr.buf, `:null`...)
 		case reflect.Struct:
 			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
 			wr.buf = append(wr.buf, ':')
