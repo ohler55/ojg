@@ -87,6 +87,19 @@ func TestUnmarshalArray(t *testing.T) {
 	tt.Equal(t, 3, tri[2])
 }
 
+func TestUnmarshalNull(t *testing.T) {
+	var obj map[string]any
+	err := oj.Unmarshal([]byte(`{"a":null,"b":1}`), &obj)
+	tt.Nil(t, err)
+	tt.Equal(t, 2, len(obj))
+	tt.Equal(t, map[string]any{"a": nil, "b": 1.0}, obj)
+
+	var list []any
+	err = oj.Unmarshal([]byte(`[null,1]`), &list)
+	tt.Nil(t, err)
+	tt.Equal(t, []any{nil, 1.0}, list)
+}
+
 func TestUnmarshalOverflow(t *testing.T) {
 	var i8 int8
 	tt.NotNil(t, oj.Unmarshal([]byte(`1000`), &i8))

@@ -1149,6 +1149,35 @@ func TestRecomposeNullElements(t *testing.T) {
 	tt.Equal(t, "[[true false]]", fmt.Sprintf("%v", nested))
 }
 
+func TestRecomposeNullInterface(t *testing.T) {
+	type sample struct {
+		M map[string]any
+		L []any
+	}
+	m := map[string]any{"b": 2}
+	for _, d := range []struct {
+		src    any
+		target any
+		expect string
+	}{
+		{src: map[string]any{"a": nil, "b": 1}, target: &map[string]any{}, expect: "map[a:<nil> b:1]"},
+		{src: map[string]any{"a": nil}, target: m, expect: "map[a:<nil> b:2]"},
+		{src: []any{nil, 1}, target: &[]any{}, expect: "[<nil> 1]"},
+		{src: []any{nil, 1}, target: &[2]any{true, true}, expect: "[<nil> 1]"},
+		{src: []any{[]any{nil}}, target: &[][]any{}, expect: "[[<nil>]]"},
+		{
+			src:    map[string]any{"m": map[string]any{"a": nil}, "l": []any{nil}},
+			target: &sample{},
+			expect: "&{map[a:<nil>] [<nil>]}",
+		},
+	} {
+		v, err := alt.Recompose(d.src, d.target)
+		tt.Nil(t, err, d.expect)
+		tt.Equal(t, d.expect, fmt.Sprintf("%v", v))
+	}
+	tt.Equal(t, 2, len(m))
+}
+
 func TestRecomposeOverflow(t *testing.T) {
 	var i8 int8
 	_, err := alt.Recompose(int64(1000), &i8)
