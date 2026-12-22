@@ -937,6 +937,32 @@ func TestWriteSliceNil(t *testing.T) {
 	tt.Equal(t, "[]", string(b))
 }
 
+func TestWriteNilPointerElement(t *testing.T) {
+	type inner struct{ X int }
+	for _, d := range []struct {
+		value  any
+		expect string
+	}{
+		{value: []*inner{nil, {X: 1}}, expect: `[null,{"X":1}]`},
+		{value: [2]*int{}, expect: `[null,null]`},
+		{value: []**int{nil}, expect: `[null]`},
+		{value: map[string]*inner{"a": nil}, expect: `{"a":null}`},
+		{value: map[int]*string{1: nil}, expect: `{"1":null}`},
+		{value: struct{ L []*inner }{L: []*inner{nil}}, expect: `{"L":[null]}`},
+		{value: struct{ M map[string]*inner }{M: map[string]*inner{"a": nil}}, expect: `{"M":{"a":null}}`},
+	} {
+		b, err := oj.Marshal(d.value)
+		tt.Nil(t, err, "%T", d.value)
+		tt.Equal(t, d.expect, string(b), "%T", d.value)
+		tt.Equal(t, d.expect, oj.JSON(d.value, &ojg.Options{KeyExact: true}), "%T", d.value)
+
+		b, err = json.Marshal(d.value)
+		tt.Nil(t, err, "%T", d.value)
+		tt.Equal(t, d.expect, string(b), "encoding/json %T", d.value)
+	}
+	tt.Equal(t, `{}`, oj.JSON(map[string]*inner{"a": nil}, &ojg.Options{OmitNil: true}))
+}
+
 func TestWriteStrictPanic(t *testing.T) {
 	_, err := oj.Marshal(func() {}, 2)
 	tt.NotNil(t, err)
