@@ -325,6 +325,16 @@ func (r *Recomposer) recompAny(v any) any {
 	return v
 }
 
+// recompInterface recomposes v for a target of the interface type t. A nil
+// becomes a nil of that type since reflect.ValueOf(nil) can not be set and
+// removes the key when used as a map value.
+func (r *Recomposer) recompInterface(v any, t reflect.Type) reflect.Value {
+	if v = r.recompAny(v); v == nil {
+		return reflect.Zero(t)
+	}
+	return reflect.ValueOf(v)
+}
+
 func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	as, _ := rv.Interface().(AttrSetter)
 	if rv.Kind() == reflect.Pointer {
@@ -403,7 +413,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		switch {
 		case et.Kind() == reflect.Interface:
 			for k, m := range vm {
-				rv.SetMapIndex(reflect.ValueOf(k), reflect.ValueOf(r.recompAny(m)))
+				rv.SetMapIndex(reflect.ValueOf(k), r.recompInterface(m, et))
 			}
 		case et.Kind() == reflect.Pointer:
 			et = et.Elem()
@@ -657,8 +667,7 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 	case reflect.String:
 		rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
 	case reflect.Interface:
-		v = r.recompAny(v)
-		rv.Set(reflect.ValueOf(v))
+		rv.Set(r.recompInterface(v, rv.Type()))
 	case reflect.Pointer:
 		ev := reflect.New(rv.Type().Elem())
 		r.recomp(v, ev, "")
