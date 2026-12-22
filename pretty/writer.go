@@ -356,6 +356,7 @@ func (w *Writer) alignMap(n *node, t *table, comma, cs []byte) {
 		w.buf = append(w.buf, '{')
 	}
 	prevExist := false
+	left := len(n.members)
 	for i, col := range t.columns {
 		k, _ := col.key.(string)
 		var m *node
@@ -366,7 +367,13 @@ func (w *Writer) alignMap(n *node, t *table, comma, cs []byte) {
 			}
 		}
 		if prevExist {
-			w.buf = append(w.buf, comma...)
+			if 0 < left {
+				w.buf = append(w.buf, comma...)
+			} else if !w.SEN {
+				// No member follows so a comma would leave a trailing
+				// comma. Pad with a space to keep the columns aligned.
+				w.buf = append(w.buf, ' ')
+			}
 			w.buf = append(w.buf, ' ')
 		}
 		if m == nil {
@@ -382,6 +389,7 @@ func (w *Writer) alignMap(n *node, t *table, comma, cs []byte) {
 			w.buf = append(w.buf, spaces[1:pad+1]...)
 		} else {
 			prevExist = true
+			left--
 			w.buf = append(w.buf, k...)
 			w.buf = append(w.buf, ':')
 			w.buf = append(w.buf, ' ')

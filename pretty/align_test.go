@@ -5,6 +5,7 @@ package pretty_test
 import (
 	"testing"
 
+	"github.com/ohler55/ojg/oj"
 	"github.com/ohler55/ojg/pretty"
 	"github.com/ohler55/ojg/tt"
 )
@@ -124,7 +125,7 @@ func TestWriteAlignMapNumber(t *testing.T) {
 	}
 	out := w.Encode(data)
 	tt.Equal(t, `[
-  {"x":   1, "y":   2,         },
+  {"x":   1, "y":   2          },
   {          "y":   2, "z":   3},
   {"x": 100, "y": 200, "z": 300},
   {"x":  10,           "z":  30}
@@ -153,7 +154,7 @@ func TestWriteAlignMapString(t *testing.T) {
 	}
 	out := w.Encode(data)
 	tt.Equal(t, `[
-  {"x": true   , "y": false   ,           },
+  {"x": true   , "y": false               },
   {              "y": "yoda"  , "z": null },
   {"x": "x-ray", "y": "yellow", "z": "zoo"}
 ]`, string(out))
@@ -262,6 +263,30 @@ s]x`, string(out))
   s[x  01x   02x   03x s{xkxx: 01x kyx:  02x kzx:   03xs}xs]x
   s[x0100x 0200x 0300x s{xkxx: 01x kyx: 020x kzx: 0300xs}xs]x
 s]x`, string(out))
+}
+
+func TestWriteAlignMapMissingLast(t *testing.T) {
+	w := pretty.Writer{
+		Width:    20,
+		MaxDepth: 3,
+		Align:    true,
+	}
+	data := []any{
+		map[string]any{"a": 1},
+		map[string]any{"a": 2, "b": 3},
+		map[string]any{"b": 4},
+		map[string]any{},
+	}
+	out, err := w.Marshal(data)
+	tt.Nil(t, err)
+	tt.Equal(t, `[
+  {"a": 1        },
+  {"a": 2, "b": 3},
+  {        "b": 4},
+  {              }
+]`, string(out))
+	_, err = oj.Parse(out)
+	tt.Nil(t, err)
 }
 
 type simplyPanic int
