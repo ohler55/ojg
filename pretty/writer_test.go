@@ -445,6 +445,34 @@ func TestJSONMaxWidth(t *testing.T) {
 	tt.Equal(t, 128, w.Width)
 }
 
+func TestEncodeAfterWrite(t *testing.T) {
+	for _, limit := range []int{0, 4} {
+		var b strings.Builder
+		w := pretty.Writer{Options: ojg.Options{WriteLimit: limit}, Width: 80, MaxDepth: 3}
+		tt.Nil(t, w.Write(&b, []any{1, 2, 3}))
+
+		tt.Equal(t, `[4, 5, 6]`, string(w.Encode([]any{4, 5, 6})), "limit %d", limit)
+		tt.Equal(t, `[1, 2, 3]`, b.String(), "limit %d", limit)
+
+		// A later Write must still go to the writer it is given.
+		tt.Nil(t, w.Write(&b, []any{7}))
+		tt.Equal(t, `[1, 2, 3][7]`, b.String(), "limit %d", limit)
+	}
+}
+
+func TestMarshalAfterWrite(t *testing.T) {
+	for _, limit := range []int{0, 4} {
+		var b strings.Builder
+		w := pretty.Writer{Options: ojg.Options{WriteLimit: limit}, Width: 80, MaxDepth: 3, SEN: true}
+		tt.Nil(t, w.Write(&b, []any{1, 2, 3}))
+
+		out, err := w.Marshal([]any{4, 5, 6})
+		tt.Nil(t, err)
+		tt.Equal(t, `[4 5 6]`, string(out), "limit %d", limit)
+		tt.Equal(t, `[1 2 3]`, b.String(), "limit %d", limit)
+	}
+}
+
 func TestAlignArg(t *testing.T) {
 	out := pretty.SEN([]any{
 		[]any{1, 2, 3},
