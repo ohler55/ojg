@@ -790,6 +790,36 @@ func TestRecomposeUnmarshallerList(t *testing.T) {
 	tt.Equal(t, 1, list[0]["k1"])
 }
 
+func TestRecomposeSameName(t *testing.T) {
+	r := alt.MustNewRecomposer("^", nil)
+	first := func() int {
+		type Same struct{ X int }
+		var s Same
+		_ = r.MustRecompose(map[string]any{"x": 1}, &s)
+		return s.X
+	}
+	second := func() (sum int) {
+		type Same struct{ Y int }
+		var list []Same
+		_ = r.MustRecompose([]any{map[string]any{"y": 2}, map[string]any{"y": 3}}, &list)
+		for _, s := range list {
+			sum += s.Y
+		}
+		return
+	}
+	tt.Equal(t, 1, first())
+	tt.Equal(t, 5, second())
+	tt.Equal(t, 1, first())
+
+	// No name at all.
+	var a struct{ A int }
+	var b struct{ B int }
+	_ = r.MustRecompose(map[string]any{"a": 1}, &a)
+	_ = r.MustRecompose(map[string]any{"b": 2}, &b)
+	tt.Equal(t, 1, a.A)
+	tt.Equal(t, 2, b.B)
+}
+
 func TestRecomposeNumber(t *testing.T) {
 	src := json.Number("0.1234567890123456789")
 

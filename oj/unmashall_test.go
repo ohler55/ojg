@@ -87,6 +87,44 @@ func TestUnmarshalArray(t *testing.T) {
 	tt.Equal(t, 3, tri[2])
 }
 
+type Inch struct{ X int }
+
+func (p *Inch) UnmarshalJSON(b []byte) error {
+	type Alias Inch
+	return oj.Unmarshal(b, (*Alias)(p))
+}
+
+type Mile struct{ Y int }
+
+func (p *Mile) UnmarshalJSON(b []byte) error {
+	type Alias Mile
+	return oj.Unmarshal(b, (*Alias)(p))
+}
+
+func TestUnmarshalSameName(t *testing.T) {
+	// The two Alias types have the same name but not the same fields.
+	var out struct {
+		A  Inch
+		B  Mile
+		AP *Inch
+		BP *Mile
+		AM map[string]Inch
+		BM map[string]*Mile
+	}
+	err := oj.Unmarshal([]byte(`{
+  "A": {"X": 1}, "B": {"Y": 2},
+  "AP": {"X": 3}, "BP": {"Y": 4},
+  "AM": {"k": {"X": 5}}, "BM": {"k": {"Y": 6}}
+}`), &out)
+	tt.Nil(t, err)
+	tt.Equal(t, 1, out.A.X)
+	tt.Equal(t, 2, out.B.Y)
+	tt.Equal(t, 3, out.AP.X)
+	tt.Equal(t, 4, out.BP.Y)
+	tt.Equal(t, 5, out.AM["k"].X)
+	tt.Equal(t, 6, out.BM["k"].Y)
+}
+
 func TestUnmarshalNull(t *testing.T) {
 	var obj map[string]any
 	err := oj.Unmarshal([]byte(`{"a":null,"b":1}`), &obj)

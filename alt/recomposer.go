@@ -488,6 +488,11 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 				break
 			}
 			im = c.indexes
+			if c.rtype != rt {
+				// Another type with the same name, for example a type
+				// declared in some other function.
+				im = typeIndexes(rt)
+			}
 		} else {
 			c, _ = r.registerComposer(rt, nil, typeName)
 			im = c.indexes

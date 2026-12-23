@@ -5,6 +5,7 @@ package alt
 import (
 	"reflect"
 	"strings"
+	"sync"
 )
 
 type composer struct {
@@ -14,6 +15,18 @@ type composer struct {
 	full    string
 	rtype   reflect.Type
 	indexes map[string]reflect.StructField
+}
+
+// Keyed by reflect.Type with the indexType() of that type as the value.
+var indexMap sync.Map
+
+// typeIndexes is the same as indexType() but only builds the indexes once.
+func typeIndexes(rt reflect.Type) map[string]reflect.StructField {
+	im, has := indexMap.Load(rt)
+	if !has {
+		im, _ = indexMap.LoadOrStore(rt, indexType(rt))
+	}
+	return im.(map[string]reflect.StructField)
 }
 
 func indexType(rt reflect.Type) (im map[string]reflect.StructField) {
