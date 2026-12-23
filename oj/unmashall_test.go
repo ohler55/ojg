@@ -129,6 +129,13 @@ func TestUnmarshalOverflow(t *testing.T) {
 
 	var f32 float32
 	tt.NotNil(t, oj.Unmarshal([]byte(`1e40`), &f32))
+	tt.NotNil(t, oj.Unmarshal([]byte(`1e400`), &f32))
+
+	var f64 float64
+	tt.NotNil(t, oj.Unmarshal([]byte(`1e400`), &f64))
+	tt.NotNil(t, oj.Unmarshal([]byte(`-1e400`), &f64))
+	tt.Nil(t, oj.Unmarshal([]byte(`1.7976931348623157e308`), &f64))
+	tt.Equal(t, 1.7976931348623157e308, f64)
 
 	// MaxInt64 arrives as float64 1<<63 and must be accepted, while
 	// the first integer above it arrives as json.Number and errors.

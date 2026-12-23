@@ -68,6 +68,15 @@ func TestParserParseString(t *testing.T) {
 		{src: `321.12345678901234567890E-66`, value: "321.12345678901234567890E-66"},
 		{src: `12345678901234567890e-0`, value: "12345678901234567890e-0"},
 		{src: `321.123e2345`, value: "321.123e2345"},
+		{src: `1.7976931348623157e308`, value: 1.7976931348623157e308}, // max float64
+		{src: `1.8e308`, value: "1.8e308"},
+		{src: `123e307`, value: "123e307"},
+		{src: `1e400`, value: "1e400"},
+		{src: `-1e400`, value: "-1e400"},
+		{src: `[1e400,1]`, value: []any{"1e400", 1}},
+		{src: `0.001e310`, value: 1e307},
+		{src: `0e400`, value: 0.0},
+		{src: `1e-400`, value: 0.0},
 		{src: "8.26e-05", value: 8.26e-5},
 
 		{src: "\xef\xbb\xbf\"xyz\"", value: "xyz"},
@@ -616,6 +625,7 @@ func TestParserDecimal(t *testing.T) {
 		"0.00012345",
 		"0.000000000000012345",
 		"0.000000000000000000123456",
+		"1e400",
 	} {
 		v := oj.MustParseString(str)
 		j := oj.JSON(v)

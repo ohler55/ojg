@@ -66,6 +66,15 @@ func TestParseString(t *testing.T) {
 		{src: `321.12345678901234567890e66`, value: gen.Big("321.12345678901234567890e66")},
 		{src: `321.12345678901234567890E-66`, value: gen.Big("321.12345678901234567890E-66")},
 		{src: `321.123e2345`, value: gen.Big("321.123e2345")},
+		{src: `1.7976931348623157e308`, value: 1.7976931348623157e308}, // max float64
+		{src: `1.8e308`, value: gen.Big("1.8e308")},
+		{src: `123e307`, value: gen.Big("123e307")},
+		{src: `1e400`, value: gen.Big("1e400")},
+		{src: `-1e400`, value: gen.Big("-1e400")},
+		{src: `[1e400,1]`, value: gen.Array{gen.Big("1e400"), gen.Int(1)}},
+		{src: `0.001e310`, value: 1e307},
+		{src: `0e400`, value: 0.0},
+		{src: `1e-400`, value: 0.0},
 
 		{src: "\xef\xbb\xbf\"xyz\"", value: "xyz"},
 
