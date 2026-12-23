@@ -475,6 +475,10 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		case et.Kind() == reflect.Pointer:
 			et = et.Elem()
 			for k, m := range vm {
+				if m == nil {
+					rv.SetMapIndex(reflect.ValueOf(k), reflect.Zero(rv.Type().Elem()))
+					continue
+				}
 				ev := reflect.New(et)
 				r.recompElem(m, ev, um)
 				rv.SetMapIndex(reflect.ValueOf(k), ev)
@@ -731,6 +735,10 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 	case reflect.Interface:
 		rv.Set(r.recompInterface(v, rv.Type()))
 	case reflect.Pointer:
+		if v == nil {
+			rv.Set(reflect.Zero(rv.Type()))
+			break
+		}
 		ev := reflect.New(rv.Type().Elem())
 		r.recomp(v, ev, "")
 		rv.Set(ev)
