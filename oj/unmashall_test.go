@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"math/big"
+	"net"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ohler55/ojg/alt"
 	"github.com/ohler55/ojg/jp"
@@ -88,6 +92,103 @@ func TestUnmarshalArray(t *testing.T) {
 	tt.Equal(t, 1, tri[0])
 	tt.Equal(t, 2, tri[1])
 	tt.Equal(t, 3, tri[2])
+}
+
+// Gauge has pointer receivers for both functions.
+type Gauge int
+
+func (g *Gauge) MarshalText() ([]byte, error) {
+	return []byte(fmt.Sprintf("G%d", int(*g))), nil
+}
+
+func (g *Gauge) UnmarshalText(b []byte) error {
+	_, err := fmt.Sscanf(string(b), "G%d", (*int)(g))
+	return err
+}
+
+type Label string
+
+func (a Label) MarshalText() ([]byte, error) {
+	return []byte("<" + string(a) + ">"), nil
+}
+
+func (a *Label) UnmarshalText(b []byte) error {
+	*a = Label(strings.Trim(string(b), "<>"))
+	return nil
+}
+
+type Limit bool
+
+func (x Limit) MarshalJSON() ([]byte, error) {
+	if x {
+		return []byte(`"on"`), nil
+	}
+	return []byte(`"off"`), nil
+}
+
+func (x *Limit) UnmarshalJSON(b []byte) error {
+	*x = string(b) == `"on"`
+	return nil
+}
+
+func TestUnmarshalMarshaledElement(t *testing.T) {
+	type sample struct {
+		Times    []time.Time
+		TimePtrs []*time.Time
+		TimeArr  [1]time.Time
+		TimeMap  map[string]time.Time
+		TimePtrM map[string]*time.Time
+		Raw      map[string]json.RawMessage
+		Bigs     []*big.Int
+		BigArr   [1]big.Int
+		IPs      []net.IP
+		IPMap    map[string]net.IP
+		Gauges   []Gauge
+		GaugeArr [1]Gauge
+		GaugePtr []*Gauge
+		GaugeMap map[string]Gauge
+		GaugePtM map[string]*Gauge
+		Labels   []Label
+		LabelMap map[string]Label
+		Limits   []Limit
+		LimitMap map[string]*Limit
+	}
+	when := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
+	gauge := Gauge(3)
+	label := Label("x")
+	limit := Limit(true)
+	in := sample{
+		Times:    []time.Time{when},
+		TimePtrs: []*time.Time{&when},
+		TimeArr:  [1]time.Time{when},
+		TimeMap:  map[string]time.Time{"a": when},
+		TimePtrM: map[string]*time.Time{"a": &when},
+		Raw:      map[string]json.RawMessage{"a": json.RawMessage(`{"x":[1767323045,true]}`)},
+		Bigs:     []*big.Int{big.NewInt(1767323045)},
+		BigArr:   [1]big.Int{*big.NewInt(12)},
+		IPs:      []net.IP{net.IPv4(10, 0, 0, 1)},
+		IPMap:    map[string]net.IP{"a": net.IPv4(10, 0, 0, 2)},
+		Gauges:   []Gauge{gauge},
+		GaugeArr: [1]Gauge{gauge},
+		GaugePtr: []*Gauge{&gauge},
+		GaugeMap: map[string]Gauge{"a": gauge},
+		GaugePtM: map[string]*Gauge{"a": &gauge},
+		Labels:   []Label{label},
+		LabelMap: map[string]Label{"a": label},
+		Limits:   []Limit{limit},
+		LimitMap: map[string]*Limit{"a": &limit},
+	}
+	b, err := oj.Marshal(&in)
+	tt.Nil(t, err)
+	expect, err := json.Marshal(&in)
+	tt.Nil(t, err)
+	tt.Equal(t, true, reflect.DeepEqual(oj.MustParse(expect), oj.MustParse(b)), "%s", b)
+	var out sample
+	tt.Nil(t, oj.Unmarshal(b, &out))
+	tt.Equal(t, true, reflect.DeepEqual(in, out), "%s", b)
+
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"gauges":["3"]}`), &out))
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"gaugePtr":["3"]}`), &out))
 }
 
 type Inch struct{ X int }

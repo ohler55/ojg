@@ -212,7 +212,9 @@ func (wr *Writer) tightStruct(rv reflect.Value, si *sinfo) {
 			wr.tightStruct(fv, fi.elem)
 		case reflect.Slice, reflect.Array:
 			if !fv.IsValid() {
-				fv = reflect.ValueOf(v)
+				// Not ValueOf(v), the elements of a copied array have no
+				// address which a function with a pointer receiver needs.
+				fv = rv.FieldByIndex(fi.index)
 			}
 			wr.tightSlice(fv, fi.elem)
 		case reflect.Map:
@@ -237,8 +239,15 @@ func (wr *Writer) tightSlice(rv reflect.Value, si *sinfo) {
 	end := rv.Len()
 	comma := false
 	wr.buf = append(wr.buf, '[')
+	own := ownEncoding(rv)
 	for j := 0; j < end; j++ {
 		rm := rv.Index(j)
+		if own {
+			wr.appendOwn(rm, 0)
+			wr.buf = append(wr.buf, ',')
+			comma = true
+			continue
+		}
 		if rm.Kind() == reflect.Pointer {
 			rm = rm.Elem()
 		}
@@ -271,8 +280,10 @@ func (wr *Writer) tightMap(rv reflect.Value, si *sinfo) {
 		sort.Slice(keys, func(i, j int) bool { return 0 > strings.Compare(ojg.KeyString(keys[i]), ojg.KeyString(keys[j])) })
 	}
 	comma := false
+	own := ownEncoding(rv)
 	for _, kv := range keys {
-		rm := rv.MapIndex(kv)
+		em := rv.MapIndex(kv)
+		rm := em
 		if rm.Kind() == reflect.Pointer {
 			if wr.OmitNil && rm.IsNil() {
 				continue
@@ -280,37 +291,29 @@ func (wr *Writer) tightMap(rv reflect.Value, si *sinfo) {
 			rm = rm.Elem()
 		}
 		switch rm.Kind() {
+		case reflect.Slice, reflect.Array, reflect.Map, reflect.String:
+			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
+				continue
+			}
+		}
+		wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
+		wr.buf = append(wr.buf, ':')
+		if own {
+			wr.appendOwn(em, 0)
+			wr.buf = append(wr.buf, ',')
+			comma = true
+			continue
+		}
+		switch rm.Kind() {
 		case reflect.Invalid: // nil pointer
-			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, `:null`...)
+			wr.buf = append(wr.buf, "null"...)
 		case reflect.Struct:
-			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ':')
 			wr.tightStruct(rm, si)
 		case reflect.Slice, reflect.Array:
-			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
-				continue
-			}
-			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ':')
 			wr.tightSlice(rm, si)
 		case reflect.Map:
-			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
-				continue
-			}
-			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ':')
 			wr.tightMap(rm, si)
-		case reflect.String:
-			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
-				continue
-			}
-			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ':')
-			wr.appendJSON(rm.Interface(), 0)
 		default:
-			wr.buf = ojg.AppendJSONString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ':')
 			wr.appendJSON(rm.Interface(), 0)
 		}
 		wr.buf = append(wr.buf, ',')

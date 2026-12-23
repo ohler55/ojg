@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"math/big"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -1009,6 +1011,180 @@ func TestMarshalTextMarshaler(t *testing.T) {
 
 	_, err = oj.Marshal(&TM{val: 5})
 	tt.NotNil(t, err)
+}
+
+// Both has two encodings, a struct field is written with MarshalJSON().
+type Both struct{ val int }
+
+func (b Both) MarshalJSON() ([]byte, error) {
+	return []byte(fmt.Sprintf(`"json %d"`, b.val)), nil
+}
+
+func (b Both) Simplify() any {
+	return "simplify"
+}
+
+type BothText struct{ val int }
+
+func (b *BothText) MarshalText() ([]byte, error) {
+	return []byte(fmt.Sprintf("text %d", b.val)), nil
+}
+
+func (b *BothText) Generic() gen.Node {
+	return gen.String("generic")
+}
+
+func TestMarshalElement(t *testing.T) {
+	when := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
+	raw := json.RawMessage(`{"x":[1,true]}`)
+	ip := net.IPv4(10, 0, 0, 1)
+	opt := ojg.GoOptions
+	opt.Sort = true
+	for _, v := range []any{
+		[]time.Time{when},
+		[]*time.Time{&when, nil},
+		[1]time.Time{when},
+		map[string]time.Time{"a": when},
+		map[string]*time.Time{"a": &when, "b": nil},
+		[][]time.Time{{when}, {}},
+		map[string][]time.Time{"a": {when}},
+		struct{ F []time.Time }{F: []time.Time{when}},
+		&struct{ F map[string]time.Time }{F: map[string]time.Time{"a": when}},
+		// Not a struct.
+		[]json.RawMessage{raw, nil},
+		[]*json.RawMessage{&raw, nil},
+		map[string]json.RawMessage{"a": raw, "b": nil},
+		[]net.IP{ip, nil},
+		map[string]net.IP{"a": ip, "b": {}},
+		// Pointer receiver, only used if there is a pointer to the element.
+		[]Marsha{{val: 3}},
+		[]*Marsha{{val: 3}, nil},
+		[1]Marsha{{val: 3}},
+		&[1]Marsha{{val: 3}},
+		struct{ F [1]Marsha }{F: [1]Marsha{{val: 3}}},
+		&struct{ F [1]Marsha }{F: [1]Marsha{{val: 3}}},
+		[]struct{ F [1]TM }{{F: [1]TM{{val: 3}}}},
+		&struct{ F [1]big.Int }{F: [1]big.Int{*big.NewInt(12)}},
+		map[string]Marsha{"a": {val: 3}},
+		map[string]*Marsha{"a": {val: 3}, "b": nil},
+		[]TM{{val: 3}},
+		[]*TM{{val: 3}, nil},
+		map[string]TM{"a": {val: 3}},
+		map[string]*TM{"a": {val: 3}, "b": nil},
+		[]big.Int{*big.NewInt(12)},
+		[]*big.Int{big.NewInt(12), nil},
+		// More than one encoding, the same one as for a field is used.
+		&struct {
+			F Both
+			G BothText
+		}{},
+		[]Both{{val: 3}},
+		[]*Both{{val: 3}, nil},
+		[1]Both{{val: 3}},
+		map[string]Both{"a": {val: 3}},
+		map[string]*Both{"a": {val: 3}},
+		[]BothText{{val: 3}},
+		[]*BothText{{val: 3}, nil},
+		map[string]*BothText{"a": {val: 3}},
+		// Depends on the value.
+		[]json.Marshaler{&Marsha{val: 3}, nil},
+		// No encoding of their own.
+		[]Dummy{{Val: 3}},
+		map[string]Stew{"a": {1, 2}},
+		[]time.Duration{time.Second},
+	} {
+		expect, err := json.Marshal(v)
+		tt.Nil(t, err, "%T", v)
+
+		opt.Indent = 0
+		b, err := oj.Marshal(v, &opt)
+		tt.Nil(t, err, "%T", v)
+		tt.Equal(t, string(expect), string(b), "%T", v)
+
+		opt.Indent = 2
+		b, err = oj.Marshal(v, &opt)
+		tt.Nil(t, err, "%T indented", v)
+		var bb bytes.Buffer
+		tt.Nil(t, json.Compact(&bb, b), "%T indented", v)
+		tt.Equal(t, string(expect), bb.String(), "%T indented", v)
+	}
+	for _, v := range []any{
+		[]Marsha{{val: 3}, {val: 5}},
+		[]*Marsha{{val: 5}},
+		map[string]*TM{"a": {val: 5}},
+	} {
+		_, err := oj.Marshal(v)
+		tt.NotNil(t, err, "%T", v)
+		_, err = oj.Marshal(v, 2)
+		tt.NotNil(t, err, "%T indented", v)
+	}
+}
+
+func TestWriteElementSimplify(t *testing.T) {
+	opt := ojg.Options{Sort: true}
+	for _, d := range []struct {
+		value  any
+		expect string
+	}{
+		{value: []simon{{x: 3}}, expect: `[{"type":"simon","x":3}]`},
+		{value: []*simon{{x: 3}, nil}, expect: `[{"type":"simon","x":3},null]`},
+		{value: map[string]*simon{"a": {x: 3}}, expect: `{"a":{"type":"simon","x":3}}`},
+		{value: []genny{{val: 3}}, expect: `[{"type":"genny","val":3}]`},
+		{value: []*genny{{val: 3}, nil}, expect: `[{"type":"genny","val":3},null]`},
+		{value: map[string]*genny{"a": {val: 3}}, expect: `{"a":{"type":"genny","val":3}}`},
+	} {
+		tt.Equal(t, d.expect, oj.JSON(d.value, &opt), "%T", d.value)
+	}
+	opt.Indent = 2
+	tt.Equal(t, `{
+  "a": [
+    {
+      "type": "simon",
+      "x": 3
+    },
+    null
+  ]
+}`, oj.JSON(map[string][]*simon{"a": {{x: 3}, nil}}, &opt))
+}
+
+func TestWriteElementTime(t *testing.T) {
+	when := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
+	for _, d := range []struct {
+		opt    ojg.Options
+		expect string
+	}{
+		{expect: `"2026-01-02T03:04:05.000006Z"`}, // same as a struct field
+		{opt: ojg.Options{TimeFormat: "nano"}, expect: `1767323045000006000`},
+		{opt: ojg.Options{TimeFormat: "second"}, expect: `1767323045.000006000`},
+		{opt: ojg.Options{TimeFormat: "2006-01-02"}, expect: `"2026-01-02"`},
+		{opt: ojg.Options{TimeWrap: "@"}, expect: `{"@":1767323045000006000}`},
+		{opt: ojg.Options{TimeMap: true, CreateKey: "^"}, expect: `{"^":"Time","value":1767323045000006000}`},
+	} {
+		opt := d.opt
+		tt.Equal(t, `[`+d.expect+`]`, oj.JSON([]time.Time{when}, &opt))
+		tt.Equal(t, `[`+d.expect+`]`, oj.JSON([]*time.Time{&when}, &opt))
+		tt.Equal(t, `{"a":`+d.expect+`}`, oj.JSON(map[string]time.Time{"a": when}, &opt))
+		tt.Equal(t, `{"a":`+d.expect+`}`, oj.JSON(map[string]*time.Time{"a": &when}, &opt))
+		opt.Indent = 2
+		tt.Equal(t, "[\n  "+d.expect+"\n]", oj.JSON([]time.Time{when}, &opt))
+		tt.Equal(t, "{\n  \"a\": "+d.expect+"\n}", oj.JSON(map[string]time.Time{"a": when}, &opt))
+	}
+}
+
+func TestWriteElementOmit(t *testing.T) {
+	type sample map[string]json.RawMessage
+	for _, indent := range []int{0, 2} {
+		for _, opt := range []*ojg.Options{
+			{Indent: indent, OmitNil: true},
+			{Indent: indent, OmitEmpty: true},
+		} {
+			tt.Equal(t, `{}`, oj.JSON(sample{"a": nil, "b": {}}, opt))
+			tt.Equal(t, `{}`, oj.JSON(map[string]net.IP{"a": {}}, opt))
+		}
+		opt := ojg.Options{Indent: indent, OmitNil: true}
+		tt.Equal(t, `{}`, oj.JSON(map[string]*Marsha{"a": nil}, &opt))
+		tt.Equal(t, `{}`, oj.JSON(map[string]*time.Time{"a": nil}, &opt))
+	}
 }
 
 func TestMarshalNoAddr(t *testing.T) {
