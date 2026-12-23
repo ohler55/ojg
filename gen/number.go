@@ -151,7 +151,13 @@ func (n *Number) AsNum() (num any) {
 			num = f
 		} else {
 			n.FillBig()
-			num, _ = strconv.ParseFloat(string(n.BigBuf), 64)
+			f, err := strconv.ParseFloat(string(n.BigBuf), 64)
+			if err != nil {
+				// Too large for a float64. BigBuf is filled now so this
+				// returns the big number.
+				return n.AsNum()
+			}
+			num = f
 		}
 	}
 	return
@@ -173,7 +179,10 @@ func (n *Number) AsNode() (num Node) {
 			num = Float(f)
 		} else {
 			n.FillBig()
-			f, _ := strconv.ParseFloat(string(n.BigBuf), 64)
+			f, err := strconv.ParseFloat(string(n.BigBuf), 64)
+			if err != nil {
+				return Big(n.BigBuf) // too large for a float64
+			}
 			num = Float(f)
 		}
 	}

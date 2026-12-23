@@ -5,6 +5,7 @@ package gen_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/ohler55/ojg"
@@ -30,6 +31,10 @@ func TestNumber(t *testing.T) {
 		{src: "1.5e30", value: 1.5e30},
 		// Integer digits above 2^53 with a fraction are not exact either.
 		{src: "9007199254740993.5", value: 9007199254740993.5},
+		// The largest float64 fits and anything that rounds past it is big.
+		{src: "1.7976931348623157e308", value: math.MaxFloat64},
+		{src: "1.7976931348623159e308", value: json.Number("1.7976931348623159e308")},
+		{src: "-1.5e400", value: json.Number("-1.5e400")},
 	} {
 		if testing.Verbose() {
 			fmt.Printf("... %d: %s\n", i, d.src)
@@ -92,6 +97,27 @@ func TestNumberNumConv(t *testing.T) {
 	n.Conv = ojg.NumConvString
 	v = n.AsNum()
 	tt.Equal(t, "0.12345678901234567890123", v)
+}
+
+func TestNumberNumConvOverflow(t *testing.T) {
+	for _, d := range []struct {
+		conv   ojg.NumConvMethod
+		expect any
+	}{
+		{conv: ojg.NumConvNone, expect: json.Number("1e400")},
+		{conv: ojg.NumConvFloat64, expect: math.Inf(1)},
+		{conv: ojg.NumConvString, expect: "1e400"},
+	} {
+		n := gen.Number{Conv: d.conv}
+		n.Reset()
+		n.AddDigit('1')
+		for _, b := range []byte("400") {
+			n.AddExp(b)
+		}
+		v := n.AsNum()
+		tt.SameType(t, d.expect, v)
+		tt.Equal(t, d.expect, v)
+	}
 }
 
 func TestNumberOverBigLimit(t *testing.T) {
