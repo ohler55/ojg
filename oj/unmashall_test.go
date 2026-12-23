@@ -139,6 +139,12 @@ func (a *Account) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, (*alias)(a))
 }
 
+type AccountID int64
+
+func (a *AccountID) UnmarshalJSON(b []byte) error {
+	return json.Unmarshal(b, (*int64)(a))
+}
+
 func TestUnmarshalerNumber(t *testing.T) {
 	for _, id := range []int64{
 		0, -7, 999999, 1000000, 1767323045, -1767323045, 1 << 60, math.MaxInt64, math.MinInt64,
@@ -156,6 +162,24 @@ func TestUnmarshalerNumber(t *testing.T) {
 		var raw struct{ R json.RawMessage }
 		tt.Nil(t, oj.Unmarshal([]byte(fmt.Sprintf(`{"r":[%d]}`, id)), &raw))
 		tt.Equal(t, fmt.Sprintf("[%d]", id), string(raw.R))
+
+		// The same for all of the elements that have an UnmarshalJSON().
+		var wrap struct {
+			L []*Account
+			M map[string]Account
+			N map[string]*Account
+			I []AccountID
+			J map[string]AccountID
+			R map[string]json.RawMessage
+		}
+		src = fmt.Sprintf(`{"l":[%[1]s],"m":{"k":%[1]s},"n":{"k":%[1]s},"i":[%[2]d],"j":{"k":%[2]d},"r":{"k":[%[2]d]}}`, src, id)
+		tt.Nil(t, oj.Unmarshal([]byte(src), &wrap), src)
+		tt.Equal(t, id, wrap.L[0].ID)
+		tt.Equal(t, id, wrap.M["k"].ID)
+		tt.Equal(t, id, wrap.N["k"].ID)
+		tt.Equal(t, id, int64(wrap.I[0]))
+		tt.Equal(t, id, int64(wrap.J["k"]))
+		tt.Equal(t, fmt.Sprintf("[%d]", id), string(wrap.R["k"]))
 	}
 	// Only whole numbers in the range of an integer change.
 	var raw json.RawMessage
