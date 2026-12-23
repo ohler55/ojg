@@ -763,6 +763,105 @@ func TestMarshalTextMarshaler(t *testing.T) {
 	tt.Panic(t, func() { _ = sen.Bytes(&TM{val: 5}) })
 }
 
+// Both has two encodings, a struct field is written with MarshalJSON().
+type Both struct{ val int }
+
+func (b Both) MarshalJSON() ([]byte, error) {
+	return []byte(fmt.Sprintf(`"json %d"`, b.val)), nil
+}
+
+func (b Both) Simplify() any {
+	return "simplify"
+}
+
+type BothText struct{ val int }
+
+func (b *BothText) MarshalText() ([]byte, error) {
+	return []byte(fmt.Sprintf("text %d", b.val)), nil
+}
+
+func (b *BothText) Generic() gen.Node {
+	return gen.String("generic")
+}
+
+func TestWriteElement(t *testing.T) {
+	when := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
+	raw := json.RawMessage(`{"x":1}`)
+	for _, d := range []struct {
+		value  any
+		expect string
+	}{
+		{value: []time.Time{when}, expect: `["2026-01-02T03:04:05.000006Z"]`},
+		{value: []*time.Time{&when, nil}, expect: `["2026-01-02T03:04:05.000006Z" null]`},
+		{value: [1]time.Time{when}, expect: `["2026-01-02T03:04:05.000006Z"]`},
+		{value: map[string]time.Time{"a": when}, expect: `{a:"2026-01-02T03:04:05.000006Z"}`},
+		{value: map[string]*time.Time{"a": &when, "b": nil}, expect: `{a:"2026-01-02T03:04:05.000006Z" b:null}`},
+		{value: struct{ F []time.Time }{F: []time.Time{when}}, expect: `{f:["2026-01-02T03:04:05.000006Z"]}`},
+		{value: []json.RawMessage{raw, nil}, expect: `[{"x":1} null]`},
+		{value: map[string]json.RawMessage{"a": raw}, expect: `{a:{"x":1}}`},
+		{value: []Marsha{{val: 3}}, expect: `[{"v":3}]`},
+		{value: []*Marsha{{val: 3}, nil}, expect: `[{"v":3} null]`},
+		{value: &struct{ F [1]Marsha }{F: [1]Marsha{{val: 3}}}, expect: `{f:[{"v":3}]}`},
+		{value: map[string]*Marsha{"a": {val: 3}}, expect: `{a:{"v":3}}`},
+		{value: []TM{{val: 3}}, expect: `["-- 3 --"]`},
+		{value: []simon{{x: 3}}, expect: `[{type:simon x:3}]`},
+		{value: []genny{{val: 3}}, expect: `[{type:genny val:3}]`},
+		{value: &struct{ F Both }{F: Both{val: 3}}, expect: `{f:"json 3"}`},
+		{value: []Both{{val: 3}}, expect: `["json 3"]`},
+		{value: map[string]*Both{"a": {val: 3}}, expect: `{a:"json 3"}`},
+		{value: &struct{ F BothText }{F: BothText{val: 3}}, expect: `{f:"text 3"}`},
+		{value: []BothText{{val: 3}}, expect: `["text 3"]`},
+		{value: map[string]*BothText{"a": {val: 3}}, expect: `{a:"text 3"}`},
+		{value: []json.Marshaler{&Marsha{val: 3}, nil}, expect: `[{"v":3} null]`},
+		{value: []Dummy{{Val: 3}}, expect: `[{val:3}]`},
+		{value: map[string][]int{"a": {1, 2}}, expect: `{a:[1 2]}`},
+	} {
+		tt.Equal(t, d.expect, string(sen.Bytes(d.value, &ojg.Options{Sort: true})), "%T", d.value)
+	}
+	tt.Equal(t, `{
+  a: [
+    "2026-01-02T03:04:05.000006Z"
+    null
+  ]
+}`, sen.String(map[string][]*time.Time{"a": {&when, nil}}, &ojg.Options{Indent: 2}))
+	tt.Equal(t, `{
+  f: [
+    {"v":3}
+  ]
+}`, sen.String(&struct{ F [1]Marsha }{F: [1]Marsha{{val: 3}}}, &ojg.Options{Indent: 2}))
+	tt.Equal(t, `{
+  a: "2026-01-02T03:04:05.000006Z"
+}`, sen.String(map[string]time.Time{"a": when}, &ojg.Options{Indent: 2}))
+}
+
+func TestWriteElementTime(t *testing.T) {
+	when := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
+	for _, opt := range []*ojg.Options{
+		{TimeFormat: "second"},
+		{TimeFormat: "second", Indent: 2},
+	} {
+		for _, v := range []any{
+			[]time.Time{when},
+			[]*time.Time{&when},
+			map[string]time.Time{"a": when},
+			map[string]*time.Time{"a": &when},
+		} {
+			s := strings.Join(strings.Fields(sen.String(v, opt)), "")
+			tt.Equal(t, `/^(\[|{a:)1767323045.000006000(\]|})$/`, s, "%T", v)
+		}
+	}
+}
+
+func TestWriteElementOmit(t *testing.T) {
+	for _, opt := range []*ojg.Options{
+		{OmitNil: true},
+		{OmitNil: true, Indent: 2},
+	} {
+		tt.Equal(t, `{}`, sen.String(map[string]json.RawMessage{"a": nil, "b": {}}, opt))
+		tt.Equal(t, `{}`, sen.String(map[string]*time.Time{"a": nil}, opt))
+	}
+}
+
 func TestWriteFloatFormat(t *testing.T) {
 	var wr sen.Writer
 	wr.FloatFormat = "%05.2f"

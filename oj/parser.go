@@ -53,8 +53,17 @@ type Parser struct {
 	Reuse bool
 }
 
+// recomposeToJSON builds the argument of an UnmarshalJSON() function.
+// Unmarshal() reads integers as float64 so those are written as integers
+// again. An exponent, as in 1e+06, can not be read into an int.
 func recomposeToJSON(v any) (any, error) {
-	return []byte(JSON(v)), nil
+	wr, _ := writerPool.Get().(*Writer)
+	wr.wholeAsInt = true
+	b := []byte(wr.JSON(v))
+	wr.wholeAsInt = false
+	writerPool.Put(wr)
+
+	return b, nil
 }
 
 func init() {

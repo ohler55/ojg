@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -42,12 +43,10 @@ type Recomposer struct {
 	NumConvMethod ojg.NumConvMethod
 }
 
-var jsonUnmarshalerType reflect.Type
-
-func init() {
+var (
 	jsonUnmarshalerType = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
-
-}
+	textUnmarshalerType = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
+)
 
 // RegisterComposer regsiters a composer function for a value type. A nil
 // function will still register the default composer which uses reflection.
@@ -179,14 +178,8 @@ func (r *Recomposer) Recompose(v any, tv ...any) (out any, err error) {
 // MustRecompose simple data into more complex go types.
 func (r *Recomposer) MustRecompose(v any, tv ...any) (out any) {
 	if 0 < len(tv) {
-		if um, ok := tv[0].(json.Unmarshaler); ok {
-			if comp := r.composers["json.Unmarshaler"]; comp != nil {
-				b, _ := comp.any(v) // Special case. Must return []byte.
-				if err := um.UnmarshalJSON(b.([]byte)); err != nil {
-					panic(err)
-				}
-				return um
-			}
+		if r.unmarshal(v, tv[0]) {
+			return tv[0]
 		}
 		out = tv[0]
 		rv := reflect.ValueOf(tv[0])
@@ -335,6 +328,77 @@ func (r *Recomposer) recompInterface(v any, t reflect.Type) reflect.Value {
 	return reflect.ValueOf(v)
 }
 
+// unmarshal sets the value target points to with its UnmarshalJSON() function
+// or, if v is a string, with its UnmarshalText() function. It returns false if
+// neither can be used.
+func (r *Recomposer) unmarshal(v, target any) bool {
+	if um, ok := target.(json.Unmarshaler); ok {
+		if comp := r.composers["json.Unmarshaler"]; comp != nil {
+			b, _ := comp.any(v) // Special case. Must return []byte.
+			if err := um.UnmarshalJSON(b.([]byte)); err != nil {
+				panic(err)
+			}
+			return true
+		}
+	}
+	if s, ok := v.(string); ok {
+		if um, ok := target.(encoding.TextUnmarshaler); ok && !r.hasComposer(reflect.TypeOf(target)) {
+			if err := um.UnmarshalText([]byte(s)); err != nil {
+				panic(err)
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// hasComposer returns true if a function was registered to compose the type
+// or the type a pointer points to. The type is checked since composers are
+// kept by name and some other type could have the same name.
+func (r *Recomposer) hasComposer(rt reflect.Type) bool {
+	if rt.Kind() == reflect.Pointer {
+		rt = rt.Elem()
+	}
+	c := r.composers[rt.Name()]
+	return c != nil && c.rtype == rt && (c.fun != nil || c.any != nil)
+}
+
+// canUnmarshal returns true if the elements of a slice, array, or map with
+// the element type et, or what they point to, have an unmarshal function. A
+// function registered to compose the type is used instead of that function.
+func (r *Recomposer) canUnmarshal(et reflect.Type) bool {
+	if et.Kind() == reflect.Pointer {
+		et = et.Elem()
+	}
+	pt := reflect.PointerTo(et)
+	return (pt.Implements(jsonUnmarshalerType) || pt.Implements(textUnmarshalerType)) && !r.hasComposer(et)
+}
+
+// setElem sets the element rv of a slice or array. The um argument is the
+// canUnmarshal() of the element type.
+func (r *Recomposer) setElem(v any, rv reflect.Value, um bool) {
+	if um && v != nil {
+		ev := rv.Addr()
+		if rv.Kind() == reflect.Pointer {
+			ev = reflect.New(rv.Type().Elem())
+			rv.Set(ev)
+		}
+		if r.unmarshal(v, ev.Interface()) {
+			return
+		}
+	}
+	r.setValue(v, rv, nil, "")
+}
+
+// recompElem recomposes v into the new map value ev points to. The um
+// argument is the canUnmarshal() of the type of the map values.
+func (r *Recomposer) recompElem(v any, ev reflect.Value, um bool) {
+	if um && v != nil && r.unmarshal(v, ev.Interface()) {
+		return
+	}
+	r.recomp(v, ev, "")
+}
+
 func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	as, _ := rv.Interface().(AttrSetter)
 	if rv.Kind() == reflect.Pointer {
@@ -358,18 +422,9 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		}
 		size := len(va)
 		av := reflect.MakeSlice(rv.Type(), size, size)
-		et := av.Type().Elem()
-		if et.Kind() == reflect.Pointer {
-			et = et.Elem()
-			for i := 0; i < size; i++ {
-				ev := reflect.New(et)
-				r.recomp(va[i], ev, "")
-				av.Index(i).Set(ev)
-			}
-		} else {
-			for i := 0; i < size; i++ {
-				r.setValue(va[i], av.Index(i), nil, "")
-			}
+		um := r.canUnmarshal(av.Type().Elem())
+		for i := 0; i < size; i++ {
+			r.setElem(va[i], av.Index(i), um)
 		}
 		rv.Set(av)
 	case reflect.Array:
@@ -379,6 +434,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		}
 		inSize := vv.Len()
 		size := rv.Len()
+		um := r.canUnmarshal(rv.Type().Elem())
 		for i := 0; i < inSize; i++ {
 			if size <= i {
 				break
@@ -387,7 +443,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			// actual type of the element value if the slice input is []any.
 			ev := vv.Index(i).Interface()
 			ri := rv.Index(i)
-			r.setValue(ev, ri, nil, "")
+			r.setElem(ev, ri, um)
 		}
 	case reflect.Map:
 		if v == nil {
@@ -410,6 +466,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		if rv.IsNil() {
 			rv.Set(reflect.MakeMapWithSize(rv.Type(), len(vm)))
 		}
+		um := r.canUnmarshal(et)
 		switch {
 		case et.Kind() == reflect.Interface:
 			for k, m := range vm {
@@ -419,13 +476,13 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			et = et.Elem()
 			for k, m := range vm {
 				ev := reflect.New(et)
-				r.recomp(m, ev, "")
+				r.recompElem(m, ev, um)
 				rv.SetMapIndex(reflect.ValueOf(k), ev)
 			}
 		default:
 			for k, m := range vm {
 				ev := reflect.New(et)
-				r.recomp(m, ev, "")
+				r.recompElem(m, ev, um)
 				rv.SetMapIndex(reflect.ValueOf(k), ev.Elem())
 			}
 		}
@@ -488,6 +545,11 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 				break
 			}
 			im = c.indexes
+			if c.rtype != rt {
+				// Another type with the same name, for example a type
+				// declared in some other function.
+				im = typeIndexes(rt)
+			}
 		} else {
 			c, _ = r.registerComposer(rt, nil, typeName)
 			im = c.indexes
@@ -673,15 +735,8 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 		r.recomp(v, ev, "")
 		rv.Set(ev)
 	default:
-		if reflect.PointerTo(rv.Type()).Implements(jsonUnmarshalerType) {
-			ev := rv.Addr().Interface().(json.Unmarshaler)
-			if comp := r.composers["json.Unmarshaler"]; comp != nil {
-				b, _ := comp.any(v) // Special case. Must return []byte.
-				if err := ev.UnmarshalJSON(b.([]byte)); err != nil {
-					panic(err)
-				}
-				return
-			}
+		if r.unmarshal(v, rv.Addr().Interface()) {
+			return
 		}
 		if 0 < len(parent) {
 			parent += "." + sf.Name

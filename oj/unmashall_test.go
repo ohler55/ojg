@@ -3,8 +3,15 @@
 package oj_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"math/big"
+	"net"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ohler55/ojg/alt"
 	"github.com/ohler55/ojg/jp"
@@ -85,6 +92,201 @@ func TestUnmarshalArray(t *testing.T) {
 	tt.Equal(t, 1, tri[0])
 	tt.Equal(t, 2, tri[1])
 	tt.Equal(t, 3, tri[2])
+}
+
+// Gauge has pointer receivers for both functions.
+type Gauge int
+
+func (g *Gauge) MarshalText() ([]byte, error) {
+	return []byte(fmt.Sprintf("G%d", int(*g))), nil
+}
+
+func (g *Gauge) UnmarshalText(b []byte) error {
+	_, err := fmt.Sscanf(string(b), "G%d", (*int)(g))
+	return err
+}
+
+type Label string
+
+func (a Label) MarshalText() ([]byte, error) {
+	return []byte("<" + string(a) + ">"), nil
+}
+
+func (a *Label) UnmarshalText(b []byte) error {
+	*a = Label(strings.Trim(string(b), "<>"))
+	return nil
+}
+
+type Limit bool
+
+func (x Limit) MarshalJSON() ([]byte, error) {
+	if x {
+		return []byte(`"on"`), nil
+	}
+	return []byte(`"off"`), nil
+}
+
+func (x *Limit) UnmarshalJSON(b []byte) error {
+	*x = string(b) == `"on"`
+	return nil
+}
+
+func TestUnmarshalMarshaledElement(t *testing.T) {
+	type sample struct {
+		Times    []time.Time
+		TimePtrs []*time.Time
+		TimeArr  [1]time.Time
+		TimeMap  map[string]time.Time
+		TimePtrM map[string]*time.Time
+		Raw      map[string]json.RawMessage
+		Bigs     []*big.Int
+		BigArr   [1]big.Int
+		IPs      []net.IP
+		IPMap    map[string]net.IP
+		Gauges   []Gauge
+		GaugeArr [1]Gauge
+		GaugePtr []*Gauge
+		GaugeMap map[string]Gauge
+		GaugePtM map[string]*Gauge
+		Labels   []Label
+		LabelMap map[string]Label
+		Limits   []Limit
+		LimitMap map[string]*Limit
+	}
+	when := time.Date(2026, 1, 2, 3, 4, 5, 6000, time.UTC)
+	gauge := Gauge(3)
+	label := Label("x")
+	limit := Limit(true)
+	in := sample{
+		Times:    []time.Time{when},
+		TimePtrs: []*time.Time{&when},
+		TimeArr:  [1]time.Time{when},
+		TimeMap:  map[string]time.Time{"a": when},
+		TimePtrM: map[string]*time.Time{"a": &when},
+		Raw:      map[string]json.RawMessage{"a": json.RawMessage(`{"x":[1767323045,true]}`)},
+		Bigs:     []*big.Int{big.NewInt(1767323045)},
+		BigArr:   [1]big.Int{*big.NewInt(12)},
+		IPs:      []net.IP{net.IPv4(10, 0, 0, 1)},
+		IPMap:    map[string]net.IP{"a": net.IPv4(10, 0, 0, 2)},
+		Gauges:   []Gauge{gauge},
+		GaugeArr: [1]Gauge{gauge},
+		GaugePtr: []*Gauge{&gauge},
+		GaugeMap: map[string]Gauge{"a": gauge},
+		GaugePtM: map[string]*Gauge{"a": &gauge},
+		Labels:   []Label{label},
+		LabelMap: map[string]Label{"a": label},
+		Limits:   []Limit{limit},
+		LimitMap: map[string]*Limit{"a": &limit},
+	}
+	b, err := oj.Marshal(&in)
+	tt.Nil(t, err)
+	expect, err := json.Marshal(&in)
+	tt.Nil(t, err)
+	tt.Equal(t, true, reflect.DeepEqual(oj.MustParse(expect), oj.MustParse(b)), "%s", b)
+	var out sample
+	tt.Nil(t, oj.Unmarshal(b, &out))
+	tt.Equal(t, true, reflect.DeepEqual(in, out), "%s", b)
+
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"gauges":["3"]}`), &out))
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"gaugePtr":["3"]}`), &out))
+}
+
+type Inch struct{ X int }
+
+func (p *Inch) UnmarshalJSON(b []byte) error {
+	type Alias Inch
+	return oj.Unmarshal(b, (*Alias)(p))
+}
+
+type Mile struct{ Y int }
+
+func (p *Mile) UnmarshalJSON(b []byte) error {
+	type Alias Mile
+	return oj.Unmarshal(b, (*Alias)(p))
+}
+
+func TestUnmarshalSameName(t *testing.T) {
+	// The two Alias types have the same name but not the same fields.
+	var out struct {
+		A  Inch
+		B  Mile
+		AP *Inch
+		BP *Mile
+		AM map[string]Inch
+		BM map[string]*Mile
+	}
+	err := oj.Unmarshal([]byte(`{
+  "A": {"X": 1}, "B": {"Y": 2},
+  "AP": {"X": 3}, "BP": {"Y": 4},
+  "AM": {"k": {"X": 5}}, "BM": {"k": {"Y": 6}}
+}`), &out)
+	tt.Nil(t, err)
+	tt.Equal(t, 1, out.A.X)
+	tt.Equal(t, 2, out.B.Y)
+	tt.Equal(t, 3, out.AP.X)
+	tt.Equal(t, 4, out.BP.Y)
+	tt.Equal(t, 5, out.AM["k"].X)
+	tt.Equal(t, 6, out.BM["k"].Y)
+}
+
+// Account uses encoding/json to unmarshal, a common way to add defaults.
+type Account struct {
+	ID    int64   `json:"id"`
+	Score float64 `json:"score"`
+}
+
+func (a *Account) UnmarshalJSON(b []byte) error {
+	type alias Account
+	return json.Unmarshal(b, (*alias)(a))
+}
+
+type AccountID int64
+
+func (a *AccountID) UnmarshalJSON(b []byte) error {
+	return json.Unmarshal(b, (*int64)(a))
+}
+
+func TestUnmarshalerNumber(t *testing.T) {
+	for _, id := range []int64{
+		0, -7, 999999, 1000000, 1767323045, -1767323045, 1 << 60, math.MaxInt64, math.MinInt64,
+	} {
+		src := fmt.Sprintf(`{"id":%d,"score":1767323045.5}`, id)
+		var a Account
+		tt.Nil(t, oj.Unmarshal([]byte(src), &a), src)
+		tt.Equal(t, id, a.ID)
+		tt.Equal(t, 1767323045.5, a.Score)
+
+		var list []Account
+		tt.Nil(t, oj.Unmarshal([]byte("["+src+"]"), &list), src)
+		tt.Equal(t, id, list[0].ID)
+
+		var raw struct{ R json.RawMessage }
+		tt.Nil(t, oj.Unmarshal([]byte(fmt.Sprintf(`{"r":[%d]}`, id)), &raw))
+		tt.Equal(t, fmt.Sprintf("[%d]", id), string(raw.R))
+
+		// The same for all of the elements that have an UnmarshalJSON().
+		var wrap struct {
+			L []*Account
+			M map[string]Account
+			N map[string]*Account
+			I []AccountID
+			J map[string]AccountID
+			R map[string]json.RawMessage
+		}
+		src = fmt.Sprintf(`{"l":[%[1]s],"m":{"k":%[1]s},"n":{"k":%[1]s},"i":[%[2]d],"j":{"k":%[2]d},"r":{"k":[%[2]d]}}`, src, id)
+		tt.Nil(t, oj.Unmarshal([]byte(src), &wrap), src)
+		tt.Equal(t, id, wrap.L[0].ID)
+		tt.Equal(t, id, wrap.M["k"].ID)
+		tt.Equal(t, id, wrap.N["k"].ID)
+		tt.Equal(t, id, int64(wrap.I[0]))
+		tt.Equal(t, id, int64(wrap.J["k"]))
+		tt.Equal(t, fmt.Sprintf("[%d]", id), string(wrap.R["k"]))
+	}
+	// Only whole numbers in the range of an integer change.
+	var raw json.RawMessage
+	tt.Nil(t, oj.Unmarshal([]byte(`[1.5,1e300]`), &raw))
+	tt.Equal(t, "[1.5,1e+300]", string(raw))
+	tt.Equal(t, "[1e+06]", oj.JSON([]any{1000000.0}))
 }
 
 func TestUnmarshalNull(t *testing.T) {

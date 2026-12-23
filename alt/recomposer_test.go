@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net"
 	"testing"
 	"time"
 
@@ -788,6 +789,192 @@ func TestRecomposeUnmarshallerList(t *testing.T) {
 	tt.Equal(t, 1, len(list))
 	tt.Equal(t, 1, len(list[0]))
 	tt.Equal(t, 1, list[0]["k1"])
+}
+
+func TestRecomposeUnmarshallerElement(t *testing.T) {
+	type TagWrap struct {
+		L []*TagMap
+		A [1]*TagMap
+		M map[string]TagMap
+		N map[string]*TagMap
+	}
+	tags := func(key string) []any {
+		return []any{map[string]any{"key": key, "value": 1}}
+	}
+	var wrap TagWrap
+	_ = alt.MustRecompose(map[string]any{
+		"l": []any{tags("k2"), nil},
+		"a": []any{tags("k3")},
+		"m": map[string]any{"x": tags("k4")},
+		"n": map[string]any{"x": tags("k5")},
+	}, &wrap)
+	tt.Equal(t, 2, len(wrap.L))
+	tt.Equal(t, 1, (*wrap.L[0])["k2"])
+	tt.Equal(t, 1, (*wrap.A[0])["k3"])
+	tt.Equal(t, 1, wrap.M["x"]["k4"])
+	tt.Equal(t, 1, (*wrap.N["x"])["k5"])
+
+	for _, src := range []map[string]any{
+		{"l": []any{tags("fail")}},
+		{"m": map[string]any{"x": tags("fail")}},
+	} {
+		_, err := alt.Recompose(src, &wrap)
+		tt.NotNil(t, err)
+	}
+}
+
+func TestRecomposeTextUnmarshaler(t *testing.T) {
+	type IPWrap struct {
+		V net.IP
+		L []net.IP
+		M map[string]net.IP
+	}
+	var wrap IPWrap
+	_ = alt.MustRecompose(map[string]any{
+		"v": "10.0.0.1",
+		"l": []any{"10.0.0.3"},
+		"m": map[string]any{"x": "10.0.0.4"},
+	}, &wrap)
+	tt.Equal(t, "10.0.0.1", wrap.V.String())
+	tt.Equal(t, "10.0.0.3", wrap.L[0].String())
+	tt.Equal(t, "10.0.0.4", wrap.M["x"].String())
+
+	// Not a string so recomposed according to the kind.
+	_ = alt.MustRecompose(map[string]any{"v": []any{10, 0, 0, 5}}, &wrap)
+	tt.Equal(t, "10.0.0.5", wrap.V.String())
+
+	_, err := alt.Recompose(map[string]any{"v": "not an address"}, &wrap)
+	tt.NotNil(t, err)
+}
+
+// Rank has both of the unmarshal functions.
+type Rank int
+
+func (r *Rank) UnmarshalJSON(b []byte) error {
+	_, err := fmt.Sscanf(string(b), `"rank %d"`, (*int)(r))
+	return err
+}
+
+func (r *Rank) UnmarshalText(b []byte) error {
+	return fmt.Errorf("should not be called")
+}
+
+func TestRecomposeUnmarshallerScalar(t *testing.T) {
+	type RankWrap struct {
+		L []Rank
+		A [1]Rank
+		B [1]*Rank
+		M map[string]Rank
+		N map[string]*Rank
+		D []time.Duration // no functions to unmarshal with
+		F Rank            // a field, not an element
+		P *Rank
+	}
+	r := alt.MustNewRecomposer("^", nil)
+	r.RegisterUnmarshalerComposer(recomposeToJSON)
+	var wrap RankWrap
+	_ = r.MustRecompose(map[string]any{
+		"l": []any{"rank 3", nil},
+		"a": []any{"rank 4"},
+		"b": []any{"rank 8"},
+		"m": map[string]any{"x": "rank 5"},
+		"n": map[string]any{"x": "rank 6"},
+		"d": []any{7},
+		"f": 1,
+		"p": 2,
+	}, &wrap)
+	tt.Equal(t, 1, int(wrap.F))
+	tt.Equal(t, 2, int(*wrap.P))
+	tt.Equal(t, 3, int(wrap.L[0]))
+	tt.Equal(t, 0, int(wrap.L[1]))
+	tt.Equal(t, 4, int(wrap.A[0]))
+	tt.Equal(t, 8, int(*wrap.B[0]))
+	tt.Equal(t, 5, int(wrap.M["x"]))
+	tt.Equal(t, 6, int(*wrap.N["x"]))
+	tt.Equal(t, 7, int(wrap.D[0]))
+
+	for _, src := range []map[string]any{
+		{"l": []any{1}},
+		{"b": []any{"1"}},
+		{"m": map[string]any{"x": "1"}},
+	} {
+		_, err := r.Recompose(src, &wrap)
+		tt.NotNil(t, err)
+	}
+}
+
+func TestRecomposeSameName(t *testing.T) {
+	r := alt.MustNewRecomposer("^", nil)
+	first := func() int {
+		type Same struct{ X int }
+		var s Same
+		_ = r.MustRecompose(map[string]any{"x": 1}, &s)
+		return s.X
+	}
+	second := func() (sum int) {
+		type Same struct{ Y int }
+		var list []Same
+		_ = r.MustRecompose([]any{map[string]any{"y": 2}, map[string]any{"y": 3}}, &list)
+		for _, s := range list {
+			sum += s.Y
+		}
+		return
+	}
+	tt.Equal(t, 1, first())
+	tt.Equal(t, 5, second())
+	tt.Equal(t, 1, first())
+
+	// No name at all.
+	var a struct{ A int }
+	var b struct{ B int }
+	_ = r.MustRecompose(map[string]any{"a": 1}, &a)
+	_ = r.MustRecompose(map[string]any{"b": 2}, &b)
+	tt.Equal(t, 1, a.A)
+	tt.Equal(t, 2, b.B)
+}
+
+func TestRecomposeComposerElement(t *testing.T) {
+	type DayWrap struct {
+		P *time.Time
+		L []*time.Time
+		M map[string]time.Time
+	}
+	r := alt.MustNewRecomposer("^", nil, map[any]alt.RecomposeAnyFunc{
+		time.Time{}: func(v any) (any, error) {
+			return time.ParseInLocation("2006-01-02", v.(string), time.UTC)
+		},
+	})
+	r.RegisterUnmarshalerComposer(recomposeToJSON)
+	var wrap DayWrap
+	_ = r.MustRecompose(map[string]any{
+		"p": "2026-01-02",
+		"l": []any{"2026-01-03"},
+		"m": map[string]any{"x": "2026-01-04"},
+	}, &wrap)
+	tt.Equal(t, 2, wrap.P.Day())
+	tt.Equal(t, 3, wrap.L[0].Day())
+	tt.Equal(t, 4, wrap.M["x"].Day())
+}
+
+func TestRecomposeComposerSameName(t *testing.T) {
+	// Has the same name as a time.Time but the composer is not for that.
+	type Time struct{ Hour int }
+	r := alt.MustNewRecomposer("^", map[any]alt.RecomposeFunc{
+		&Time{}: func(m map[string]any) (any, error) { return &Time{Hour: 7}, nil },
+	})
+	r.RegisterUnmarshalerComposer(recomposeToJSON)
+
+	var times []*time.Time
+	_ = r.MustRecompose([]any{"2026-01-03T00:00:00Z"}, &times)
+	tt.Equal(t, 3, times[0].Day())
+
+	var timeMap map[string]time.Time
+	_ = r.MustRecompose(map[string]any{"x": "2026-01-04T00:00:00Z"}, &timeMap)
+	tt.Equal(t, 4, timeMap["x"].Day())
+
+	var hours []*Time
+	_ = r.MustRecompose([]any{map[string]any{}}, &hours)
+	tt.Equal(t, 7, hours[0].Hour)
 }
 
 func TestRecomposeNumber(t *testing.T) {

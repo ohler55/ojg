@@ -594,7 +594,9 @@ func (wr *Writer) appendStruct(rv reflect.Value, depth int, si *sinfo) {
 			wr.appendStruct(fv, d2, fi.elem)
 		case reflect.Slice, reflect.Array:
 			if !fv.IsValid() {
-				fv = reflect.ValueOf(v)
+				// Not ValueOf(v), the elements of a copied array have no
+				// address which a function with a pointer receiver needs.
+				fv = rv.FieldByIndex(fi.index)
 			}
 			wr.appendSlice(fv, d2, fi.elem)
 		case reflect.Map:
@@ -649,9 +651,14 @@ func (wr *Writer) appendSlice(rv reflect.Value, depth int, si *sinfo) {
 		cs = spaces[0:x]
 	}
 	wr.buf = append(wr.buf, '[')
+	own := ownEncoding(rv)
 	for j := 0; j < end; j++ {
 		wr.buf = append(wr.buf, cs...)
 		rm := rv.Index(j)
+		if own {
+			wr.appendOwn(rm, d2)
+			continue
+		}
 		switch rm.Kind() {
 		case reflect.Struct:
 			wr.appendStruct(rm, d2, si)
@@ -700,8 +707,10 @@ func (wr *Writer) appendMap(rv reflect.Value, depth int, si *sinfo) {
 	}
 	empty := true
 	wr.buf = append(wr.buf, '{')
+	own := ownEncoding(rv)
 	for _, kv := range keys {
-		rm := rv.MapIndex(kv)
+		em := rv.MapIndex(kv)
+		rm := em
 		if rm.Kind() == reflect.Pointer {
 			if rm.IsNil() {
 				if wr.OmitNil {
@@ -712,42 +721,33 @@ func (wr *Writer) appendMap(rv reflect.Value, depth int, si *sinfo) {
 			}
 		}
 		switch rm.Kind() {
+		case reflect.Slice, reflect.Array, reflect.Map:
+			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
+				continue
+			}
+		case reflect.String:
+			if wr.OmitEmpty && rm.Len() == 0 {
+				continue
+			}
+		}
+		wr.buf = append(wr.buf, cs...)
+		wr.buf = wr.appendString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
+		wr.buf = append(wr.buf, ": "...)
+		empty = false
+		if own {
+			wr.appendOwn(em, d2)
+			continue
+		}
+		switch rm.Kind() {
 		case reflect.Struct:
-			wr.buf = append(wr.buf, cs...)
-			wr.buf = wr.appendString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ": "...)
 			wr.appendStruct(rm, d2, si)
 		case reflect.Slice, reflect.Array:
-			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
-				continue
-			}
-			wr.buf = append(wr.buf, cs...)
-			wr.buf = wr.appendString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ": "...)
 			wr.appendSlice(rm, d2, si)
 		case reflect.Map:
-			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
-				continue
-			}
-			wr.buf = append(wr.buf, cs...)
-			wr.buf = wr.appendString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ": "...)
 			wr.appendMap(rm, d2, si)
-		case reflect.String:
-			if (wr.OmitEmpty) && rm.Len() == 0 {
-				continue
-			}
-			wr.buf = append(wr.buf, cs...)
-			wr.buf = wr.appendString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ": "...)
-			wr.appendSEN(rm.Interface(), d2)
 		default:
-			wr.buf = append(wr.buf, cs...)
-			wr.buf = wr.appendString(wr.buf, ojg.KeyString(kv), !wr.HTMLUnsafe)
-			wr.buf = append(wr.buf, ": "...)
 			wr.appendSEN(rm.Interface(), d2)
 		}
-		empty = false
 	}
 	if !empty {
 		wr.buf = append(wr.buf, is...)
