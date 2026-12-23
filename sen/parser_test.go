@@ -710,6 +710,26 @@ func TestParserCComment(t *testing.T) {
 	tt.Equal(t, []any{"abc", "ghi"}, v)
 }
 
+func TestParserCCommentStars(t *testing.T) {
+	for _, src := range []string{
+		"[abc /** def **/ ghi]",
+		"[abc /***/ ghi]",
+		"[abc /* def ** xyz ***/ ghi]",
+		"/** A comment at the start. **/\n[abc ghi]",
+		"/**\n * A comment at the start.\n **/\n[abc ghi]",
+	} {
+		t.Run(src, func(t *testing.T) {
+			v, err := sen.Parse([]byte(src))
+			tt.Nil(t, err)
+			tt.Equal(t, []any{"abc", "ghi"}, v)
+
+			v, err = sen.ParseReader(iotest.OneByteReader(strings.NewReader(src)))
+			tt.Nil(t, err)
+			tt.Equal(t, []any{"abc", "ghi"}, v)
+		})
+	}
+}
+
 // TestParserParseConcat exercises the '+' string-concatenation operator,
 // including malformed uses that must return an error rather than panic.
 func TestParserParseConcat(t *testing.T) {
