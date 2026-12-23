@@ -718,3 +718,22 @@ func TestParserCommaAfterTopLevelValue(t *testing.T) {
 		}
 	}
 }
+
+func TestParserEmpty(t *testing.T) {
+	for _, src := range []string{"", " ", "\n"} {
+		var p gen.Parser
+		_, err := p.Parse([]byte(src))
+		tt.NotNil(t, err, src)
+
+		_, err = p.ParseReader(strings.NewReader(src))
+		tt.NotNil(t, err, src)
+	}
+
+	// null is a value, and a reused parser does not keep the empty state.
+	var p gen.Parser
+	_, err := p.Parse([]byte(""))
+	tt.NotNil(t, err)
+	v, err := p.Parse([]byte("null"))
+	tt.Nil(t, err)
+	tt.Nil(t, v)
+}

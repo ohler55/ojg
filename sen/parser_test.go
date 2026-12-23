@@ -773,3 +773,21 @@ func TestParserSurrogateReuse(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, "abc\uFFFD", v)
 }
+
+func TestParserEmpty(t *testing.T) {
+	for _, src := range []string{"", " ", "\n", "// hi\n", "/* hi */"} {
+		_, err := sen.Parse([]byte(src))
+		tt.NotNil(t, err, src)
+
+		_, err = sen.ParseReader(strings.NewReader(src))
+		tt.NotNil(t, err, src)
+	}
+
+	// null is a value, and a reused parser does not keep the empty state.
+	var p sen.Parser
+	_, err := p.Parse([]byte(""))
+	tt.NotNil(t, err)
+	v, err := p.Parse([]byte("null"))
+	tt.Nil(t, err)
+	tt.Nil(t, v)
+}

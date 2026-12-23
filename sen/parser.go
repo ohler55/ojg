@@ -52,6 +52,10 @@ type Parser struct {
 	hiEnd      int  // len(tmp) just after that escape
 	result     any
 	mode       string
+	// started is set once a top level value has been read. A buffer with
+	// no value, such as an empty, whitespace only, or comment only buffer,
+	// is not SEN.
+	started    bool
 	lastKey    gen.Key
 	lastStrKey gen.Key
 	tokenFuncs map[string]TokenFunc
@@ -139,6 +143,7 @@ func (p *Parser) Parse(buf []byte, args ...any) (any, error) {
 	p.noff = -1
 	p.line = 1
 	p.mode = valueMap
+	p.started = false
 	p.mi = 0
 	p.plus = false
 	var err error
@@ -208,6 +213,7 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data any, err error) {
 	p.result = nil
 	p.noff = -1
 	p.line = 1
+	p.started = false
 	p.mi = 0
 	p.plus = false
 	buf := make([]byte, readBufSize)
@@ -696,6 +702,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 			return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
 		}
 		if depth == 0 && 256 < len(p.mode) && p.mode[256] == 'v' {
+			p.started = true
 			if p.cb == nil && p.resultChan == nil {
 				p.result = p.stack[0]
 			} else {
@@ -724,6 +731,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 		}
 		switch p.mode[256] {
 		case 'n': // number
+			p.started = true
 			_ = p.add(p.num.AsNum(), off)
 			if p.cb == nil && p.resultChan == nil {
 				p.result = p.stack[0]
@@ -736,6 +744,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 				}
 			}
 		case 't': // token
+			p.started = true
 			p.addToken(off)
 			if p.cb == nil && p.resultChan == nil {
 				p.result = p.stack[0]
@@ -747,6 +756,9 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 					p.resultChan <- p.stack[0]
 				}
 			}
+		}
+		if !p.started {
+			return p.newError(len(buf), "incomplete JSON")
 		}
 	}
 	return nil
