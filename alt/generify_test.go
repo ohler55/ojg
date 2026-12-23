@@ -268,6 +268,40 @@ func TestGenAlterArray(t *testing.T) {
 	}, v)
 }
 
+func TestGenAlterArrayOptions(t *testing.T) {
+	for _, d := range []struct {
+		name   string
+		value  any
+		opt    alt.Options
+		expect gen.Node
+	}{
+		{
+			name:   "create key",
+			value:  []any{&Dummy{Val: 1}},
+			opt:    alt.Options{OmitNil: true, CreateKey: "^"},
+			expect: gen.Array{gen.Object{"^": gen.String("Dummy"), "val": gen.Int(1)}},
+		},
+		{
+			name:   "no create key",
+			value:  map[string]any{"list": []any{&Dummy{Val: 1}}},
+			opt:    alt.Options{OmitNil: true},
+			expect: gen.Object{"list": gen.Array{gen.Object{"val": gen.Int(1)}}},
+		},
+		{
+			name:   "keep nil",
+			value:  []any{[]any{map[string]any{"a": nil}}},
+			opt:    alt.Options{},
+			expect: gen.Array{gen.Array{gen.Object{"a": nil}}},
+		},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			// Generify leaves the value as it is so it has to go first.
+			tt.Equal(t, d.expect, alt.Generify(d.value, &d.opt))
+			tt.Equal(t, d.expect, alt.GenAlter(d.value, &d.opt))
+		})
+	}
+}
+
 func TestGenAlterOdd(t *testing.T) {
 	odd := []any{func() {}, nil}
 	v := alt.GenAlter(odd)
