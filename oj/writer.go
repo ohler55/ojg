@@ -37,6 +37,7 @@ type Writer struct {
 	appendObject  func(wr *Writer, data map[string]any, depth int)
 	appendDefault func(wr *Writer, data any, depth int)
 	appendString  func(buf []byte, s string, htmlSafe bool) []byte
+	wholeAsInt    bool // write a whole float64 as an integer
 }
 
 // JSON writes data, JSON encoded. On error, an empty string is returned.
@@ -217,6 +218,13 @@ func (wr *Writer) appendJSON(data any, depth int) {
 				panic(fmt.Errorf("%v can not be encoded as a JSON element", td))
 			} else {
 				wr.buf = fmt.Appendf(wr.buf, `"%v"`, td)
+			}
+		case wr.wholeAsInt && td == math.Trunc(td) && math.Abs(td) < 1e21:
+			if td == 1<<63 {
+				// math.MaxInt64 rounded to a float64.
+				wr.buf = strconv.AppendInt(wr.buf, math.MaxInt64, 10)
+			} else {
+				wr.buf = strconv.AppendFloat(wr.buf, td, 'f', 0, 64)
 			}
 		case 0 < len(wr.FloatFormat):
 			wr.buf = fmt.Appendf(wr.buf, wr.FloatFormat, td)

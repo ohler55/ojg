@@ -3,6 +3,9 @@
 package oj_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -123,6 +126,42 @@ func TestUnmarshalSameName(t *testing.T) {
 	tt.Equal(t, 4, out.BP.Y)
 	tt.Equal(t, 5, out.AM["k"].X)
 	tt.Equal(t, 6, out.BM["k"].Y)
+}
+
+// Account uses encoding/json to unmarshal, a common way to add defaults.
+type Account struct {
+	ID    int64   `json:"id"`
+	Score float64 `json:"score"`
+}
+
+func (a *Account) UnmarshalJSON(b []byte) error {
+	type alias Account
+	return json.Unmarshal(b, (*alias)(a))
+}
+
+func TestUnmarshalerNumber(t *testing.T) {
+	for _, id := range []int64{
+		0, -7, 999999, 1000000, 1767323045, -1767323045, 1 << 60, math.MaxInt64, math.MinInt64,
+	} {
+		src := fmt.Sprintf(`{"id":%d,"score":1767323045.5}`, id)
+		var a Account
+		tt.Nil(t, oj.Unmarshal([]byte(src), &a), src)
+		tt.Equal(t, id, a.ID)
+		tt.Equal(t, 1767323045.5, a.Score)
+
+		var list []Account
+		tt.Nil(t, oj.Unmarshal([]byte("["+src+"]"), &list), src)
+		tt.Equal(t, id, list[0].ID)
+
+		var raw struct{ R json.RawMessage }
+		tt.Nil(t, oj.Unmarshal([]byte(fmt.Sprintf(`{"r":[%d]}`, id)), &raw))
+		tt.Equal(t, fmt.Sprintf("[%d]", id), string(raw.R))
+	}
+	// Only whole numbers in the range of an integer change.
+	var raw json.RawMessage
+	tt.Nil(t, oj.Unmarshal([]byte(`[1.5,1e300]`), &raw))
+	tt.Equal(t, "[1.5,1e+300]", string(raw))
+	tt.Equal(t, "[1e+06]", oj.JSON([]any{1000000.0}))
 }
 
 func TestUnmarshalNull(t *testing.T) {
