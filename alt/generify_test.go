@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -125,6 +126,49 @@ func TestGenerifyNode(t *testing.T) {
 	n := gen.Array{gen.Int(1)}
 	v := alt.Generify(n)
 	tt.Equal(t, gen.Array{gen.Int(1)}, v)
+}
+
+func TestGenerifyNamedAndPointer(t *testing.T) {
+	type (
+		Str   string
+		Flag  bool
+		Small int8
+		Code  uint16
+		Ratio float32
+		Job   struct {
+			State   Str
+			Timeout time.Duration
+			Retries *int
+		}
+	)
+	str := "abc"
+	num := 3
+	for _, d := range []struct {
+		value  any
+		expect gen.Node
+	}{
+		{value: Str("abc"), expect: gen.String("abc")},
+		{value: Flag(true), expect: gen.True},
+		{value: Small(-8), expect: gen.Int(-8)},
+		{value: Code(16), expect: gen.Int(16)},
+		{value: Ratio(3.5), expect: gen.Float(3.5)},
+		{value: time.Second, expect: gen.Int(1000000000)},
+		{value: &str, expect: gen.String("abc")},
+		{value: &num, expect: gen.Int(3)},
+		{value: &Job{State: "ready", Timeout: time.Second, Retries: &num}, expect: gen.Object{
+			"type":    gen.String("Job"),
+			"state":   gen.String("ready"),
+			"timeout": gen.Int(1000000000),
+			"retries": gen.Int(3),
+		}},
+	} {
+		t.Run(fmt.Sprintf("Generify %T", d.value), func(t *testing.T) {
+			tt.Equal(t, d.expect, alt.Generify(d.value))
+		})
+		t.Run(fmt.Sprintf("GenAlter %T", d.value), func(t *testing.T) {
+			tt.Equal(t, d.expect, alt.GenAlter(d.value))
+		})
+	}
 }
 
 func TestGenAlterBase(t *testing.T) {

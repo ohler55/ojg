@@ -209,6 +209,16 @@ func reflectGenValue(rv reflect.Value, opt *Options) (v gen.Node) {
 		v = reflectGenArray(rv, opt)
 	case reflect.Struct:
 		v = reflectGenStruct(rv, opt)
+	case reflect.String:
+		v = gen.String(rv.String())
+	case reflect.Bool:
+		v = gen.Bool(rv.Bool())
+	case reflect.Float32, reflect.Float64:
+		v = gen.Float(rv.Float())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		v = gen.Int(rv.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		v = gen.Int(int64(rv.Uint()))
 	}
 	return
 }
