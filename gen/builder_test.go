@@ -86,6 +86,56 @@ func TestGenBuilderMixed(t *testing.T) {
 	tt.Equal(t, gen.Object{"a": gen.Array{gen.True, gen.Object{"x": gen.Int(123)}, nil}}, v)
 }
 
+func TestGenBuilderPopObject(t *testing.T) {
+	for _, d := range []struct {
+		name   string
+		build  func(b *gen.Builder)
+		expect gen.Node
+	}{
+		{
+			name: "value after object",
+			build: func(b *gen.Builder) {
+				b.MustObject()
+				b.MustObject("a")
+				b.MustValue(gen.Int(1), "x")
+				b.Pop()
+				b.MustValue(gen.Int(2), "b")
+			},
+			expect: gen.Object{"a": gen.Object{"x": gen.Int(1)}, "b": gen.Int(2)},
+		},
+		{
+			name: "array after object",
+			build: func(b *gen.Builder) {
+				b.MustObject()
+				b.MustObject("a")
+				b.Pop()
+				b.MustArray("b")
+				b.MustValue(gen.Int(2))
+			},
+			expect: gen.Object{"a": gen.Object{}, "b": gen.Array{gen.Int(2)}},
+		},
+		{
+			name: "nested object in an array",
+			build: func(b *gen.Builder) {
+				b.MustArray()
+				b.MustObject()
+				b.MustObject("a")
+				b.Pop()
+				b.Pop()
+				b.MustValue(gen.Int(2))
+			},
+			expect: gen.Array{gen.Object{"a": gen.Object{}}, gen.Int(2)},
+		},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			var b gen.Builder
+			d.build(&b)
+			b.PopAll()
+			tt.Equal(t, d.expect, b.Result())
+		})
+	}
+}
+
 func TestGenBuilderErrors(t *testing.T) {
 	var b gen.Builder
 
