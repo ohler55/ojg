@@ -1224,6 +1224,33 @@ func TestWriteNaN(t *testing.T) {
 	tt.NotNil(t, err)
 }
 
+func TestBase64Bytes(t *testing.T) {
+	wr := oj.Writer{}
+	wr.BytesAs = ojg.BytesAsBase64
+	for _, data := range [][]byte{nil, {}, {0}, {0xff, 0xef}, bytes.Repeat([]byte{0xfb, 0xff, 0}, 512)} {
+		want, err := json.Marshal([]any{"prefix", data})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data == nil {
+			// The writer treats a nil byte slice as an empty string.
+			want = []byte(`["prefix",""]`)
+		}
+		tt.Equal(t, string(want), string(wr.MustJSON([]any{"prefix", data})))
+	}
+}
+
+func BenchmarkBase64Bytes(b *testing.B) {
+	wr := oj.Writer{}
+	wr.BytesAs = ojg.BytesAsBase64
+	var data any = make([]byte, 32*1024)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		wr.MustJSON(data)
+	}
+}
+
 func BenchmarkMarshalFlat(b *testing.B) {
 	m := Mix{
 		Val:   1,
