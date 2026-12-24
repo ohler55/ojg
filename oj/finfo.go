@@ -129,7 +129,11 @@ func whichAppend(rt reflect.Type, omitEmpty bool) (f appendFunc, af appendFunc) 
 	return
 }
 
-func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, embedded bool) *finfo {
+// newFinfo creates the info for a field. The omitEmpty argument is for the
+// field itself and is also true for one with an omitempty tag. The
+// elemOmitEmpty argument is the OmitEmpty option and is used for the fields of
+// a struct type that the field refers to.
+func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, embedded, elemOmitEmpty bool) *finfo {
 	fi := finfo{
 		rt:     f.Type,
 		key:    key,
@@ -208,7 +212,7 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 			fi.iAppend = appendString
 		}
 	case reflect.Struct:
-		fi.elem = getTypeStruct(fi.rt, true, omitEmpty)
+		fi.elem = getTypeStruct(fi.rt, true, elemOmitEmpty)
 		fi.Append = appendJustKey
 		fi.iAppend = appendJustKey
 	case reflect.Pointer:
@@ -217,7 +221,7 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 			et = et.Elem()
 		}
 		if et.Kind() == reflect.Struct {
-			fi.elem = getTypeStruct(et, false, omitEmpty)
+			fi.elem = getTypeStruct(et, false, elemOmitEmpty)
 		}
 		if omitEmpty {
 			fi.Append = appendPtrNotEmpty
@@ -242,7 +246,7 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 			et = et.Elem()
 		}
 		if et.Kind() == reflect.Struct {
-			fi.elem = getTypeStruct(et, embedded, omitEmpty)
+			fi.elem = getTypeStruct(et, embedded, elemOmitEmpty)
 		}
 		if omitEmpty {
 			fi.Append = appendSliceNotEmpty

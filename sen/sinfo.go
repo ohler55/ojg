@@ -34,7 +34,11 @@ var (
 // Non-locking version used in field creation.
 func getTypeStruct(rt reflect.Type, embedded, omitEmpty bool) (st *sinfo) {
 	x := (*[2]uintptr)(unsafe.Pointer(&rt))[1]
-	if st = structMap[x]; st != nil {
+	sm := structMap
+	if omitEmpty {
+		sm = structEmptyMap
+	}
+	if st = sm[x]; st != nil {
 		return
 	}
 	return buildStruct(rt, x, embedded, omitEmpty)
@@ -132,7 +136,7 @@ func buildTagFields(rt reflect.Type, out, pretty, embedded, omitEmpty bool) (fa 
 					}
 				}
 			}
-			fa = append(fa, newFinfo(&f, key, omit, asString, pretty, embedded))
+			fa = append(fa, newFinfo(&f, key, omit, asString, pretty, embedded, omitEmpty))
 		}
 	}
 	return
@@ -160,7 +164,7 @@ func buildExactFields(rt reflect.Type, out, pretty, embedded, omitEmpty bool) (f
 				}
 			}
 		} else {
-			fa = append(fa, newFinfo(&f, f.Name, omitEmpty, false, pretty, embedded))
+			fa = append(fa, newFinfo(&f, f.Name, omitEmpty, false, pretty, embedded, omitEmpty))
 		}
 	}
 	return
@@ -196,7 +200,7 @@ func buildLowFields(rt reflect.Type, out, pretty, embedded, omitEmpty bool) (fa 
 			} else {
 				name = bytes.ToLower(name)
 			}
-			fa = append(fa, newFinfo(&f, string(name), omitEmpty, false, pretty, embedded))
+			fa = append(fa, newFinfo(&f, string(name), omitEmpty, false, pretty, embedded, omitEmpty))
 		}
 	}
 	return

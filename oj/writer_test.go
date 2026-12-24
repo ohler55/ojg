@@ -1686,3 +1686,66 @@ func TestWriteStructTaggedEmbed(t *testing.T) {
 		tt.Equal(t, d.exact, oj.JSON(d.v, &ojg.Options{Sort: true, KeyExact: true}), "%T", d.v)
 	}
 }
+
+type omitNode struct {
+	Name string
+	Next *omitNode
+	Kids []omitNode
+	Map  map[string]*omitNode
+	Peer *omitPeer
+}
+
+type omitPeer struct {
+	Num  int
+	Node *omitNode
+}
+
+func TestWriteStructOmitEmptyRecursive(t *testing.T) {
+	// The first write of the type has to be with OmitEmpty. That used to
+	// overflow the stack.
+	node := omitNode{
+		Name: "a",
+		Next: &omitNode{Name: "b"},
+		Kids: []omitNode{{Name: "c"}},
+		Map:  map[string]*omitNode{"x": {Name: "d"}},
+		Peer: &omitPeer{Node: &omitNode{Name: "e"}},
+	}
+	expect := `{"kids":[{"name":"c"}],"map":{"x":{"name":"d"}},"name":"a","next":{"name":"b"},"peer":{"node":{"name":"e"}}}`
+	tt.Equal(t, expect, oj.JSON(&node, &ojg.Options{Sort: true, OmitEmpty: true}))
+	tt.Equal(t, expect, oj.JSON(node, &ojg.Options{Sort: true, OmitEmpty: true}))
+
+	indented := oj.JSON(&node, &ojg.Options{OmitEmpty: true, Indent: 2})
+	tt.Equal(t, expect, oj.JSON(oj.MustParseString(indented), &ojg.Options{Sort: true}))
+}
+
+func TestWriteStructOmitEmptyAfterPlain(t *testing.T) {
+	type Node struct {
+		Name string
+		Num  int
+		Next *Node
+	}
+	// OmitEmpty is also for the nested values if the type was written without
+	// it before.
+	node := Node{Name: "a", Next: &Node{Name: "b"}}
+	tt.Equal(t, `{"name":"a","next":{"name":"b","next":null,"num":0},"num":0}`, oj.JSON(&node, &ojg.Options{Sort: true}))
+	tt.Equal(t, `{"name":"a","next":{"name":"b"}}`, oj.JSON(&node, &ojg.Options{Sort: true, OmitEmpty: true}))
+}
+
+func TestWriteStructOmitEmptyTagNested(t *testing.T) {
+	type Ref struct {
+		Kind string `json:"kind"`
+	}
+	type Meta struct {
+		Name string `json:"name"`
+		Refs []Ref  `json:"refs,omitempty"`
+	}
+	type Out struct {
+		Meta `json:"meta,omitempty"`
+		Main *Ref `json:"main,omitempty"`
+	}
+	// An omitempty tag is only for the field itself. The fields of the value
+	// are not omitted, even after the type was written with OmitEmpty.
+	o := Out{Meta: Meta{Refs: []Ref{{}}}, Main: &Ref{}}
+	tt.Equal(t, `{"main":{},"meta":{"refs":[{}]}}`, oj.JSON(&o, &ojg.Options{Sort: true, UseTags: true, OmitEmpty: true}))
+	tt.Equal(t, `{"main":{"kind":""},"meta":{"name":"","refs":[{"kind":""}]}}`, oj.JSON(&o, &ojg.Options{Sort: true, UseTags: true}))
+}
