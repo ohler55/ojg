@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -1456,4 +1457,63 @@ func TestRecomposeOverflowCoverage(t *testing.T) {
 	_, err = alt.Recompose(uint64(5), &f32)
 	tt.Nil(t, err, "Recompose uint64(5) into float32")
 	tt.Equal(t, float32(5), f32)
+}
+
+// hexBytes is a []byte with a text form of its own.
+type hexBytes []byte
+
+func (h *hexBytes) UnmarshalText(text []byte) (err error) {
+	*h, err = hex.DecodeString(string(text))
+	return
+}
+
+func TestRecomposeBytes(t *testing.T) {
+	type Blob []byte
+	type Bytey struct {
+		Data  []byte
+		Ptr   *[]byte
+		Named Blob
+		Hex   hexBytes
+		List  [][]byte
+		Map   map[string][]byte
+		Array []byte
+	}
+	var b Bytey
+	_, err := alt.Recompose(map[string]any{
+		"data":  "aGk=",
+		"ptr":   "aGk=",
+		"named": "aGk=",
+		"hex":   "6869",
+		"list":  []any{"aGk=", "", nil},
+		"map":   map[string]any{"a": "aGk="},
+		"array": []any{104, 105},
+	}, &b)
+	tt.Nil(t, err)
+	tt.Equal(t, "hi", string(b.Data))
+	tt.Equal(t, "hi", string(*b.Ptr))
+	tt.Equal(t, "hi", string(b.Named))
+	tt.Equal(t, "hi", string(b.Hex))
+	tt.Equal(t, 3, len(b.List))
+	tt.Equal(t, "hi", string(b.List[0]))
+	tt.Equal(t, true, b.List[1] != nil && len(b.List[1]) == 0)
+	tt.Equal(t, true, b.List[2] == nil)
+	tt.Equal(t, "hi", string(b.Map["a"]))
+	tt.Equal(t, "hi", string(b.Array))
+
+	var data []byte
+	_, err = alt.Recompose("aGk=", &data)
+	tt.Nil(t, err)
+	tt.Equal(t, "hi", string(data))
+
+	_, err = alt.Recompose("not base64", &data)
+	tt.NotNil(t, err)
+
+	var ints []int
+	_, err = alt.Recompose("aGk=", &ints)
+	tt.NotNil(t, err)
+
+	// Not base64 since the type has a text form of its own.
+	var hp struct{ Hex *hexBytes }
+	_, err = alt.Recompose(map[string]any{"hex": "6869"}, &hp)
+	tt.NotNil(t, err)
 }

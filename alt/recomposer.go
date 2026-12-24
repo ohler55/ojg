@@ -4,6 +4,7 @@ package alt
 
 import (
 	"encoding"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -409,6 +410,15 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	}
 	switch rv.Kind() {
 	case reflect.Slice:
+		if s, ok := v.(string); ok && rv.Type().Elem().Kind() == reflect.Uint8 && !r.canUnmarshal(rv.Type()) {
+			// A string is base64, the same as encoding/json.
+			b, err := base64.StdEncoding.DecodeString(s)
+			if err != nil {
+				panic(err)
+			}
+			rv.SetBytes(b)
+			return
+		}
 		va, ok := (v).([]any)
 		if !ok {
 			vv := reflect.ValueOf(v)
