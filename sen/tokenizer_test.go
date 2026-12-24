@@ -342,6 +342,8 @@ func TestTokenizerMany(t *testing.T) {
 		{src: "[abc{x:1}]", expect: "[ abc { x: 1 } ]"},
 		{src: `{aaa:"bbb" "bbb":"one" , c:2}`, expect: "{ aaa: bbb bbb: one c: 2 }"},
 		{src: `{aaa:"b\tb" x:2}`, expect: "{ aaa: b\tb x: 2 }"},
+		{src: `{"it's":"it's"}`, expect: "{ it's: it's }"},
+		{src: `['say "hi" now' 1]`, expect: `[ say "hi" now 1 ]`},
 
 		{src: "[0{x:1}]", expect: "[ 0 { x: 1 } ]"},
 		{src: "[1{x:1}]", expect: "[ 1 { x: 1 } ]"},
