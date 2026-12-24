@@ -1457,3 +1457,23 @@ func TestRecomposeOverflowCoverage(t *testing.T) {
 	tt.Nil(t, err, "Recompose uint64(5) into float32")
 	tt.Equal(t, float32(5), f32)
 }
+
+func TestRecomposeNullPointer(t *testing.T) {
+	type sample struct{ X int }
+	one := 1
+	for _, d := range []struct {
+		src    string
+		target any
+	}{
+		{src: `[1,null]`, target: &[]*int{}},
+		{src: `[null,{"x":1}]`, target: &[]*sample{}},
+		{src: `[1,null]`, target: &[2]*int{}},
+		{src: `[1,null]`, target: &[2]*int{&one, &one}},
+		{src: `{"a":null,"b":2}`, target: &map[string]*int{}},
+		{src: `{"a":null,"b":{"x":1}}`, target: &map[string]*sample{}},
+		{src: `{"a":null}`, target: &map[string]*int{"a": &one}},
+	} {
+		tt.Nil(t, oj.Unmarshal([]byte(d.src), d.target), d.src)
+		tt.Equal(t, d.src, oj.JSON(d.target, &oj.Options{Sort: true}), d.src)
+	}
+}
