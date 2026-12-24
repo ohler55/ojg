@@ -89,7 +89,10 @@ func (p *Parser) Unmarshal(data []byte, vp any, recomposer ...*alt.Recomposer) (
 		if 0 < len(recomposer) {
 			_, err = recomposer[0].Recompose(v, vp)
 		} else {
-			_, err = alt.Recompose(v, vp)
+			// A string for a []byte is base64, the same as encoding/json.
+			r := alt.DefaultRecomposer
+			r.BytesAs = ojg.BytesAsBase64
+			_, err = r.Recompose(v, vp)
 		}
 	}
 	return

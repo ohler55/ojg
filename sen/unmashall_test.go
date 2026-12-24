@@ -28,3 +28,14 @@ func TestUnmarshal(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, src, sen.String(obj))
 }
+
+func TestUnmarshalBytes(t *testing.T) {
+	var b struct{ Data []byte }
+	tt.Nil(t, sen.Unmarshal([]byte(`{data:"aGk="}`), &b))
+	tt.Equal(t, "hi", string(b.Data))
+
+	b.Data = nil
+	p := sen.Parser{}
+	tt.Nil(t, p.Unmarshal([]byte(`{data:"aGk="}`), &b))
+	tt.Equal(t, "hi", string(b.Data))
+}
