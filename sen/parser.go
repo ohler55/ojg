@@ -350,6 +350,11 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 				case 't':
 					p.addToken(off)
 				}
+				if depth == 0 && 0 < len(p.stack) {
+					// Hand over the top level value first, then read b again.
+					off--
+					break
+				}
 			}
 			p.starts = append(p.starts, -1)
 			var m map[string]any
@@ -470,6 +475,11 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 					}
 				case 't':
 					p.addToken(off)
+				}
+				if depth == 0 && 0 < len(p.stack) {
+					// Hand over the top level value first, then read b again.
+					off--
+					break
 				}
 			}
 			p.starts = append(p.starts, len(p.stack))
@@ -653,6 +663,11 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 					}
 				case 't':
 					p.addToken(off)
+				}
+				if depth == 0 && 0 < len(p.stack) {
+					// Hand over the top level value first, then read b again.
+					off--
+					break
 				}
 			}
 			p.mode = commentStartMap
