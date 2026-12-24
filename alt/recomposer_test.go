@@ -1478,8 +1478,10 @@ func TestRecomposeBytes(t *testing.T) {
 		Map   map[string][]byte
 		Array []byte
 	}
+	r := alt.MustNewRecomposer("", nil)
+	r.BytesAs = ojg.BytesAsBase64
 	var b Bytey
-	_, err := alt.Recompose(map[string]any{
+	_, err := r.Recompose(map[string]any{
 		"data":  "aGk=",
 		"ptr":   "aGk=",
 		"named": "aGk=",
@@ -1501,19 +1503,41 @@ func TestRecomposeBytes(t *testing.T) {
 	tt.Equal(t, "hi", string(b.Array))
 
 	var data []byte
-	_, err = alt.Recompose("aGk=", &data)
+	_, err = r.Recompose("aGk=", &data)
 	tt.Nil(t, err)
 	tt.Equal(t, "hi", string(data))
 
-	_, err = alt.Recompose("not base64", &data)
+	_, err = r.Recompose("not base64", &data)
 	tt.NotNil(t, err)
 
 	var ints []int
-	_, err = alt.Recompose("aGk=", &ints)
+	_, err = r.Recompose("aGk=", &ints)
 	tt.NotNil(t, err)
 
 	// Not base64 since the type has a text form of its own.
 	var hp struct{ Hex *hexBytes }
-	_, err = alt.Recompose(map[string]any{"hex": "6869"}, &hp)
+	_, err = r.Recompose(map[string]any{"hex": "6869"}, &hp)
 	tt.NotNil(t, err)
+}
+
+func TestRecomposeBytesAsString(t *testing.T) {
+	type Bytey struct {
+		Data []byte
+		List [][]byte
+	}
+	// The first is valid base64, it must not be decoded.
+	for _, text := range []string{"test", "hi", ""} {
+		src := Bytey{Data: []byte(text), List: [][]byte{[]byte(text)}}
+		var b Bytey
+		_, err := alt.Recompose(alt.Decompose(&src), &b)
+		tt.Nil(t, err)
+		tt.Equal(t, text, string(b.Data))
+		if len(b.List) == 1 {
+			tt.Equal(t, text, string(b.List[0]))
+		}
+	}
+	var data []byte
+	_, err := alt.Recompose("test", &data)
+	tt.Nil(t, err)
+	tt.Equal(t, "test", string(data))
 }

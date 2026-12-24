@@ -374,4 +374,10 @@ func TestUnmarshalBytes(t *testing.T) {
 	tt.Equal(t, "hi", string(b.Data))
 
 	tt.NotNil(t, oj.Unmarshal([]byte(`{"data":"not base64"}`), &b))
+
+	p := oj.Parser{}
+	tt.Nil(t, p.Unmarshal(src, &b))
+	tt.Equal(t, "hi", string(b.Data))
+	// The shared recomposer is not changed.
+	tt.Equal(t, 0, alt.DefaultRecomposer.BytesAs)
 }

@@ -42,6 +42,12 @@ type Recomposer struct {
 
 	// NumConvMethod specifies the json.Number conversion method.
 	NumConvMethod ojg.NumConvMethod
+
+	// BytesAs indicates how a string is read into a []byte. The string is
+	// decoded as base64 if ojg.BytesAsBase64. Any other value, including the
+	// zero value, takes the bytes of the string as is, the reverse of the
+	// Decompose default.
+	BytesAs int
 }
 
 var (
@@ -411,10 +417,12 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	switch rv.Kind() {
 	case reflect.Slice:
 		if s, ok := v.(string); ok && rv.Type().Elem().Kind() == reflect.Uint8 && !r.canUnmarshal(rv.Type()) {
-			// A string is base64, the same as encoding/json.
-			b, err := base64.StdEncoding.DecodeString(s)
-			if err != nil {
-				panic(err)
+			b := []byte(s)
+			if r.BytesAs == ojg.BytesAsBase64 {
+				var err error
+				if b, err = base64.StdEncoding.DecodeString(s); err != nil {
+					panic(err)
+				}
 			}
 			rv.SetBytes(b)
 			return
