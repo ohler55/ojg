@@ -238,7 +238,13 @@ func (wr *Writer) appendJSON(data any, depth int) {
 	case []byte:
 		switch wr.BytesAs {
 		case ojg.BytesAsBase64:
-			wr.buf = wr.appendString(wr.buf, base64.StdEncoding.EncodeToString(td), !wr.HTMLUnsafe)
+			// The standard base64 alphabet needs no JSON or HTML escaping.
+			start := len(wr.buf)
+			end := start + 1 + base64.StdEncoding.EncodedLen(len(td))
+			wr.buf = append(wr.buf, make([]byte, end-start+1)...)
+			wr.buf[start] = '"'
+			base64.StdEncoding.Encode(wr.buf[start+1:end], td)
+			wr.buf[end] = '"'
 		case ojg.BytesAsArray:
 			a := make([]any, len(td))
 			for i, m := range td {
