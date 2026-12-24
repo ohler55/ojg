@@ -240,6 +240,7 @@ The functions available are:
 	            decimal (float):  time in seconds 1970-01-01 UTC
 	            string:           assumed to be formated as RFC3339 unless a
 	                              format argument is provided
+	            time:             returned as is
 
 	   time?: Returns true if the single required argumement is a time
 	          otherwise false is returned.

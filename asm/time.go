@@ -24,7 +24,8 @@ or string and are converted as follows:
   integer >= 10^10: time in nanoseconds 1970-01-01 UTC
   decimal (float):  time in seconds 1970-01-01 UTC
   string:           assumed to be formated as RFC3339 unless a
-                    format argument is provided`,
+                    format argument is provided
+  time:             returned as is`,
 	})
 }
 
@@ -68,6 +69,10 @@ func timeConv(root map[string]any, at any, args ...any) (t any) {
 		if t, err = time.Parse(layout, v); err != nil {
 			panic(err)
 		}
+	case time.Time:
+		t = v
+	default:
+		panic(fmt.Errorf("time can not convert a %T to a time", v))
 	}
 	return
 }
