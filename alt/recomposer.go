@@ -406,6 +406,50 @@ func (r *Recomposer) recompElem(v any, ev reflect.Value, um bool) {
 	r.recomp(v, ev, "")
 }
 
+// recompKey converts k to a map key of the type kt. An UnmarshalText() function
+// is used if there is one, the same as encoding/json does. A number or bool type
+// with a String() function is not read from what that function returns.
+func recompKey(k string, kt reflect.Type) reflect.Value {
+	if kt == reflect.TypeOf(k) {
+		return reflect.ValueOf(k)
+	}
+	kp := reflect.New(kt)
+	if um, ok := kp.Interface().(encoding.TextUnmarshaler); ok {
+		if err := um.UnmarshalText([]byte(k)); err != nil {
+			panic(err)
+		}
+		return kp.Elem()
+	}
+	kv := kp.Elem()
+	var err error
+	switch kt.Kind() {
+	case reflect.String:
+		kv.SetString(k)
+	case reflect.Bool:
+		var b bool
+		b, err = strconv.ParseBool(k)
+		kv.SetBool(b)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		var i int64
+		i, err = strconv.ParseInt(k, 10, kt.Bits())
+		kv.SetInt(i)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		var u uint64
+		u, err = strconv.ParseUint(k, 10, kt.Bits())
+		kv.SetUint(u)
+	case reflect.Float32, reflect.Float64:
+		var f float64
+		f, err = strconv.ParseFloat(k, kt.Bits())
+		kv.SetFloat(f)
+	default:
+		return reflect.ValueOf(k)
+	}
+	if err != nil {
+		panic(fmt.Errorf("can not convert the map key %q to a %s: %w", k, kt, err))
+	}
+	return kv
+}
+
 func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	as, _ := rv.Interface().(AttrSetter)
 	if rv.Kind() == reflect.Pointer {
@@ -468,6 +512,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			return
 		}
 		et := rv.Type().Elem()
+		kt := rv.Type().Key()
 		vm, ok := (v).(map[string]any)
 		if !ok {
 			vv := reflect.ValueOf(v)
@@ -488,20 +533,24 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		switch {
 		case et.Kind() == reflect.Interface:
 			for k, m := range vm {
-				rv.SetMapIndex(reflect.ValueOf(k), r.recompInterface(m, et))
+				rv.SetMapIndex(recompKey(k, kt), r.recompInterface(m, et))
 			}
 		case et.Kind() == reflect.Pointer:
 			et = et.Elem()
 			for k, m := range vm {
+				if m == nil {
+					rv.SetMapIndex(reflect.ValueOf(k), reflect.Zero(rv.Type().Elem()))
+					continue
+				}
 				ev := reflect.New(et)
 				r.recompElem(m, ev, um)
-				rv.SetMapIndex(reflect.ValueOf(k), ev)
+				rv.SetMapIndex(recompKey(k, kt), ev)
 			}
 		default:
 			for k, m := range vm {
 				ev := reflect.New(et)
 				r.recompElem(m, ev, um)
-				rv.SetMapIndex(reflect.ValueOf(k), ev.Elem())
+				rv.SetMapIndex(recompKey(k, kt), ev.Elem())
 			}
 		}
 	case reflect.Struct:
@@ -749,6 +798,10 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 	case reflect.Interface:
 		rv.Set(r.recompInterface(v, rv.Type()))
 	case reflect.Pointer:
+		if v == nil {
+			rv.Set(reflect.Zero(rv.Type()))
+			break
+		}
 		ev := reflect.New(rv.Type().Elem())
 		r.recomp(v, ev, "")
 		rv.Set(ev)
