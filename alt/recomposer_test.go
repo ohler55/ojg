@@ -1556,6 +1556,8 @@ func TestRecomposeNullPointer(t *testing.T) {
 		{src: `{"a":null,"b":2}`, target: &map[string]*int{}},
 		{src: `{"a":null,"b":{"x":1}}`, target: &map[string]*sample{}},
 		{src: `{"a":null}`, target: &map[string]*int{"a": &one}},
+		{src: `{"1":null,"2":3}`, target: &map[int]*int{}},
+		{src: `{"a":null,"b":{"x":1}}`, target: &map[RKey]*sample{}},
 	} {
 		tt.Nil(t, oj.Unmarshal([]byte(d.src), d.target), d.src)
 		tt.Equal(t, d.src, oj.JSON(d.target, &oj.Options{Sort: true}), d.src)

@@ -539,7 +539,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			et = et.Elem()
 			for k, m := range vm {
 				if m == nil {
-					rv.SetMapIndex(reflect.ValueOf(k), reflect.Zero(rv.Type().Elem()))
+					rv.SetMapIndex(recompKey(k, kt), reflect.Zero(rv.Type().Elem()))
 					continue
 				}
 				ev := reflect.New(et)
