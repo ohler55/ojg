@@ -31,7 +31,10 @@ func (x Expr) MustRemove(data any) any {
 	if len(sx) == 0 {
 		sx = Expr{Root(0)}
 	}
-	if r, ok := last.(remover); ok {
+	switch r := last.(type) {
+	case *Filter:
+		return sx.modify(data, func(element any) (any, bool) { return r.remove(element, data) }, false)
+	case remover:
 		return sx.modify(data, r.remove, false)
 	}
 	ta := strings.Split(fmt.Sprintf("%T", last), ".")
@@ -52,10 +55,12 @@ func (x Expr) MustRemoveOne(data any) any {
 	if len(sx) == 0 {
 		sx = Expr{Root(0)}
 	}
-	if r, ok := last.(oneRemover); ok {
+	switch r := last.(type) {
+	case *Filter:
+		return sx.modify(data, func(element any) (any, bool) { return r.removeOne(element, data) }, true)
+	case oneRemover:
 		return sx.modify(data, r.removeOne, true)
-	}
-	if r, ok := last.(remover); ok {
+	case remover:
 		return sx.modify(data, r.remove, true)
 	}
 	ta := strings.Split(fmt.Sprintf("%T", last), ".")

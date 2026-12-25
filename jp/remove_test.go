@@ -863,3 +863,52 @@ func TestExprRemoveKeyedWild(t *testing.T) {
 	tt.Equal(t, true, jp.C("c").C("c2").Has(result))
 	tt.Equal(t, true, jp.C("c").C("c3").Has(result))
 }
+
+func TestExprRemoveFilterRoot(t *testing.T) {
+	x := jp.MustParseString("$.a[?(@ == $.x)]")
+	for _, d := range []struct{ a, one, all any }{
+		{a: []any{1, 2, 3, 2}, one: "[1 3 2]", all: "[1 3]"},
+		{a: []int{1, 2, 3, 2}, one: "[1 3 2]", all: "[1 3]"},
+		{a: gen.Array{gen.Int(1), gen.Int(2), gen.Int(2)}, one: "[1 2]", all: "[1]"},
+		{a: map[string]any{"p": 1, "q": 2, "r": 2}, one: "{p: 1 r: 2}", all: "{p: 1}"},
+		{a: map[string]int{"p": 1, "q": 2, "r": 2}, one: "{p: 1 r: 2}", all: "{p: 1}"},
+		{a: gen.Object{"p": gen.Int(1), "q": gen.Int(2), "r": gen.Int(2)}, one: "{p: 1 r: 2}", all: "{p: 1}"},
+	} {
+		data := map[string]any{"x": 2, "a": d.a}
+		result := x.MustRemoveOne(data)
+		tt.Equal(t, d.one, string(pw.Encode(jp.C("a").First(result))), "%T", d.a)
+
+		result, err := x.Remove(result)
+		tt.Nil(t, err)
+		tt.Equal(t, d.all, string(pw.Encode(jp.C("a").First(result))), "%T", d.a)
+	}
+	for _, a := range []any{keyedData(), indexedData()} {
+		data := map[string]any{"x": 2, "a": a}
+		tt.Equal(t, true, x.Has(data))
+		tt.Equal(t, false, x.Has(x.MustRemoveOne(data)))
+	}
+	for _, a := range []any{keyedData(), indexedData()} {
+		data := map[string]any{"x": 2, "a": a}
+		tt.Equal(t, false, x.Has(x.MustRemove(data)))
+	}
+
+	// None of the elements has an x member of its own.
+	x = jp.MustParseString("$.a[?($.x == @.x)]")
+	data := map[string]any{"x": 2, "a": []any{map[string]any{"b": 1}}}
+	tt.Equal(t, "{a: [{b: 1}] x: 2}", string(pw.Encode(x.MustRemove(data))))
+	tt.Equal(t, "{a: [{b: 1}] x: 2}", string(pw.Encode(x.MustRemoveOne(data))))
+}
+
+func TestExprRemoveFilterRootMember(t *testing.T) {
+	// The filter matches all members, no matter which one is removed first.
+	x := jp.MustParseString("$[?($.a == 1)]")
+	for _, data := range []any{
+		map[string]any{"a": 1, "b": 2, "c": 3},
+		map[string]int{"a": 1, "b": 2, "c": 3},
+		gen.Object{"a": gen.Int(1), "b": gen.Int(2), "c": gen.Int(3)},
+	} {
+		tt.Equal(t, "{}", string(pw.Encode(x.MustRemove(data))), "%T", data)
+	}
+	data := keyedData()
+	tt.Equal(t, 0, len(x.MustRemove(data).(*keyed).entries))
+}

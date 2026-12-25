@@ -61,13 +61,15 @@ func (f *Filter) Append(buf []byte, _, _ bool) []byte {
 	return buf
 }
 
-func (f *Filter) remove(value any) (out any, changed bool) {
+// remove the elements of value that match when $ is root. The matches are found
+// before any are removed since value can be the root or a part of it.
+func (f *Filter) remove(value, root any) (out any, changed bool) {
 	out = value
 	switch tv := value.(type) {
 	case []any:
 		ns := make([]any, 0, len(tv))
 		for _, v := range tv {
-			if f.Match(v) {
+			if f.matchWithRoot(v, root) {
 				changed = true
 			} else {
 				ns = append(ns, v)
@@ -77,16 +79,20 @@ func (f *Filter) remove(value any) (out any, changed bool) {
 			out = ns
 		}
 	case map[string]any:
+		var keys []string
 		for k, v := range tv {
-			if f.Match(v) {
-				delete(tv, k)
+			if f.matchWithRoot(v, root) {
+				keys = append(keys, k)
 				changed = true
 			}
+		}
+		for _, k := range keys {
+			delete(tv, k)
 		}
 	case gen.Array:
 		ns := make(gen.Array, 0, len(tv))
 		for _, v := range tv {
-			if f.Match(v) {
+			if f.matchWithRoot(v, root) {
 				changed = true
 			} else {
 				ns = append(ns, v)
@@ -96,29 +102,38 @@ func (f *Filter) remove(value any) (out any, changed bool) {
 			out = ns
 		}
 	case gen.Object:
+		var keys []string
 		for k, v := range tv {
-			if f.Match(v) {
-				delete(tv, k)
+			if f.matchWithRoot(v, root) {
+				keys = append(keys, k)
 				changed = true
 			}
+		}
+		for _, k := range keys {
+			delete(tv, k)
 		}
 	case RemovableIndexed:
-		size := tv.Size()
-		for i := (size - 1); i >= 0; i-- {
-			v := tv.ValueAtIndex(i)
-			if f.Match(v) {
-				tv.RemoveValueAtIndex(i)
+		var indices []int
+		for i := tv.Size() - 1; i >= 0; i-- {
+			if f.matchWithRoot(tv.ValueAtIndex(i), root) {
+				indices = append(indices, i)
 				changed = true
 			}
 		}
+		for _, i := range indices {
+			tv.RemoveValueAtIndex(i)
+		}
 	case Keyed:
-		keys := tv.Keys()
-		for _, key := range keys {
+		var keys []string
+		for _, key := range tv.Keys() {
 			v, _ := tv.ValueForKey(key)
-			if f.Match(v) {
-				tv.RemoveValueForKey(key)
+			if f.matchWithRoot(v, root) {
+				keys = append(keys, key)
 				changed = true
 			}
+		}
+		for _, key := range keys {
+			tv.RemoveValueForKey(key)
 		}
 	default:
 		rv := reflect.ValueOf(value)
@@ -131,7 +146,7 @@ func (f *Filter) remove(value any) (out any, changed bool) {
 			cnt := rv.Len()
 			nc := 0
 			for i := 0; i < cnt; i++ {
-				if f.Match(rv.Index(i).Interface()) {
+				if f.matchWithRoot(rv.Index(i).Interface(), root) {
 					changed = true
 				} else {
 					nc++
@@ -143,7 +158,7 @@ func (f *Filter) remove(value any) (out any, changed bool) {
 				ns := reflect.MakeSlice(rv.Type(), nc, nc)
 				for i := 0; i < cnt; i++ {
 					iv := rv.Index(i)
-					if f.Match(iv.Interface()) {
+					if f.matchWithRoot(iv.Interface(), root) {
 						changed = true
 					} else {
 						ns.Index(ni).Set(iv)
@@ -153,26 +168,29 @@ func (f *Filter) remove(value any) (out any, changed bool) {
 				out = ns.Interface()
 			}
 		case reflect.Map:
-			keys := rv.MapKeys()
-			for _, k := range keys {
-				mv := rv.MapIndex(k)
-				if f.Match(mv.Interface()) {
-					rv.SetMapIndex(k, reflect.Value{})
+			var keys []reflect.Value
+			for _, k := range rv.MapKeys() {
+				if f.matchWithRoot(rv.MapIndex(k).Interface(), root) {
+					keys = append(keys, k)
 					changed = true
 				}
+			}
+			for _, k := range keys {
+				rv.SetMapIndex(k, reflect.Value{})
 			}
 		}
 	}
 	return
 }
 
-func (f *Filter) removeOne(value any) (out any, changed bool) {
+// removeOne removes the first element of value that matches when $ is root.
+func (f *Filter) removeOne(value, root any) (out any, changed bool) {
 	out = value
 	switch tv := value.(type) {
 	case []any:
 		ns := make([]any, 0, len(tv))
 		for _, v := range tv {
-			if !changed && f.Match(v) {
+			if !changed && f.matchWithRoot(v, root) {
 				changed = true
 			} else {
 				ns = append(ns, v)
@@ -189,7 +207,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				if f.Match(tv[k]) {
+				if f.matchWithRoot(tv[k], root) {
 					delete(tv, k)
 					changed = true
 					break
@@ -199,7 +217,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 	case gen.Array:
 		ns := make(gen.Array, 0, len(tv))
 		for _, v := range tv {
-			if !changed && f.Match(v) {
+			if !changed && f.matchWithRoot(v, root) {
 				changed = true
 			} else {
 				ns = append(ns, v)
@@ -216,7 +234,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				if f.Match(tv[k]) {
+				if f.matchWithRoot(tv[k], root) {
 					delete(tv, k)
 					changed = true
 					break
@@ -227,7 +245,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 		size := tv.Size()
 		for i := 0; i < size; i++ {
 			v := tv.ValueAtIndex(i)
-			if f.Match(v) {
+			if f.matchWithRoot(v, root) {
 				tv.RemoveValueAtIndex(i)
 				changed = true
 				break
@@ -238,7 +256,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 		sort.Strings(keys)
 		for _, key := range keys {
 			v, _ := tv.ValueForKey(key)
-			if f.Match(v) {
+			if f.matchWithRoot(v, root) {
 				tv.RemoveValueForKey(key)
 				changed = true
 				break
@@ -255,7 +273,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 			cnt := rv.Len()
 			nc := 0
 			for i := 0; i < cnt; i++ {
-				if !changed && f.Match(rv.Index(i).Interface()) {
+				if !changed && f.matchWithRoot(rv.Index(i).Interface(), root) {
 					changed = true
 				} else {
 					nc++
@@ -267,7 +285,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 				ns := reflect.MakeSlice(rv.Type(), nc, nc)
 				for i := 0; i < cnt; i++ {
 					iv := rv.Index(i)
-					if !changed && f.Match(iv.Interface()) {
+					if !changed && f.matchWithRoot(iv.Interface(), root) {
 						changed = true
 					} else {
 						ns.Index(ni).Set(iv)
@@ -283,7 +301,7 @@ func (f *Filter) removeOne(value any) (out any, changed bool) {
 			})
 			for _, k := range keys {
 				mv := rv.MapIndex(k)
-				if f.Match(mv.Interface()) {
+				if f.matchWithRoot(mv.Interface(), root) {
 					rv.SetMapIndex(k, reflect.Value{})
 					changed = true
 					break
