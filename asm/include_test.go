@@ -33,6 +33,40 @@ func TestInclude(t *testing.T) {
 }`, sen.String(root["asm"], &opt))
 }
 
+func TestIncludeNested(t *testing.T) {
+	for _, d := range []struct {
+		name   string
+		plan   string
+		expect string
+	}{
+		{
+			name:   "array contains",
+			plan:   `[set $.asm [include [[1] [2]] [1]]]`,
+			expect: "true",
+		},
+		{
+			name:   "array does not contain",
+			plan:   `[set $.asm [include [[1] [2]] [3]]]`,
+			expect: "false",
+		},
+		{
+			name:   "object contains",
+			plan:   `[set $.asm [include [{a: 1}] {a: 1}]]`,
+			expect: "true",
+		},
+		{
+			name:   "object does not contain",
+			plan:   `[set $.asm [include [{a: 1}] [1 2]]]`,
+			expect: "false",
+		},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			root := testPlan(t, d.plan, "{src: []}")
+			tt.Equal(t, d.expect, sen.String(root["asm"]))
+		})
+	}
+}
+
 func TestIncludeArgCount(t *testing.T) {
 	p := asm.NewPlan([]any{
 		[]any{"include", []any{}, "x", 1},
