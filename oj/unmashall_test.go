@@ -453,3 +453,18 @@ func TestUnmarshalQuotedUint64(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, true, uint64(math.MaxUint64) == p.ID)
 }
+
+func TestUnmarshalQuotedPointer(t *testing.T) {
+	type Post struct {
+		ID *uint64 `json:"id,string"`
+	}
+	id := uint64(math.MaxUint64)
+	b, err := json.Marshal(&Post{ID: &id})
+	tt.Nil(t, err)
+	tt.Equal(t, `{"id":"18446744073709551615"}`, string(b))
+
+	var p Post
+	err = oj.Unmarshal(b, &p)
+	tt.Nil(t, err)
+	tt.Equal(t, true, id == *p.ID)
+}
