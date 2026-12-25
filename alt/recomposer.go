@@ -17,11 +17,11 @@ import (
 	"github.com/ohler55/ojg/gen"
 )
 
-// DefaultRecomposer provides a shared Recomposer. Note that this should not
-// be shared across go routines unless all types that will be used are
-// registered first. That can be done explicitly or with a warm up run.
+// DefaultRecomposer provides a shared Recomposer. It can be used by more than
+// one go routine as long as the exported fields are not changed. Types do not
+// have to be registered first.
 var DefaultRecomposer = Recomposer{
-	composers: map[string]*composer{},
+	composers: &composerMap{},
 }
 
 // RecomposeFunc should build an object from data in a map returning the
@@ -38,7 +38,7 @@ type Recomposer struct {
 	// CreateKey identifies the creation key in decomposed objects.
 	CreateKey string
 
-	composers map[string]*composer
+	composers *composerMap
 
 	// NumConvMethod specifies the json.Number conversion method.
 	NumConvMethod ojg.NumConvMethod
@@ -66,9 +66,7 @@ func (r *Recomposer) RegisterComposer(val any, fun RecomposeFunc) error {
 // RegisterAnyComposer regsiters a composer function for a value type. A nil
 // function will still register the default composer which uses reflection.
 func (r *Recomposer) RegisterAnyComposer(val any, fun RecomposeAnyFunc) error {
-	_, err := r.registerAnyComposer(reflect.TypeOf(val), fun)
-
-	return err
+	return r.registerAnyComposer(reflect.TypeOf(val), fun)
 }
 
 // RegisterUnmarshalerComposer regsiters a composer function for a named
@@ -76,14 +74,32 @@ func (r *Recomposer) RegisterAnyComposer(val any, fun RecomposeAnyFunc) error {
 // composer which returns []byte.
 func (r *Recomposer) RegisterUnmarshalerComposer(fun RecomposeAnyFunc) {
 	name := "json.Unmarshaler"
-	r.composers[name] = &composer{
-		any:   fun,
-		short: name,
-		full:  name,
-	}
+	r.composers.update(func(m map[string]*composer) {
+		m[name] = &composer{
+			any:   fun,
+			short: name,
+			full:  name,
+		}
+	})
 }
 
-func (r *Recomposer) registerComposer(rt reflect.Type, fun RecomposeFunc, typeName string) (*composer, error) {
+func (r *Recomposer) registerComposer(rt reflect.Type, fun RecomposeFunc, typeName string) (c *composer, err error) {
+	r.composers.update(func(m map[string]*composer) {
+		c, err = addComposer(m, rt, fun, typeName)
+	})
+	return
+}
+
+func (r *Recomposer) registerAnyComposer(rt reflect.Type, fun RecomposeAnyFunc) (err error) {
+	r.composers.update(func(m map[string]*composer) {
+		err = addAnyComposer(m, rt, fun)
+	})
+	return
+}
+
+// addComposer adds a composer for rt and for the types of the fields of rt to
+// m.
+func addComposer(m map[string]*composer, rt reflect.Type, fun RecomposeFunc, typeName string) (*composer, error) {
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
@@ -97,7 +113,7 @@ func (r *Recomposer) registerComposer(rt reflect.Type, fun RecomposeFunc, typeNa
 	if rt.Kind() != reflect.Struct {
 		return nil, fmt.Errorf("only structs can be recomposed. %s is not a struct type", rt)
 	}
-	c := r.composers[full]
+	c := m[full]
 	if c == nil {
 		c = &composer{
 			fun:   fun,
@@ -106,11 +122,14 @@ func (r *Recomposer) registerComposer(rt reflect.Type, fun RecomposeFunc, typeNa
 			rtype: rt,
 		}
 		c.indexes = indexType(c.rtype)
-		r.composers[c.short] = c
-		r.composers[c.full] = c
+		m[c.short] = c
+		m[c.full] = c
 	} else {
 		if fun != nil {
-			c.fun = fun
+			rep := *c
+			rep.fun = fun
+			replaceComposer(m, c, &rep)
+			c = &rep
 		}
 		// If already registered then there is no reason to walk the fields again.
 		return c, nil
@@ -133,27 +152,28 @@ func (r *Recomposer) registerComposer(rt reflect.Type, fun RecomposeFunc, typeNa
 			}
 			fname = typeName + "." + f.Name
 		}
-		if _, has := r.composers[fname]; has {
+		if _, has := m[fname]; has {
 			continue
 		}
 		if 0 < len(ft.Name()) {
-			_, _ = r.registerComposer(ft, nil, "")
+			_, _ = addComposer(m, ft, nil, "")
 		} else {
-			_, _ = r.registerComposer(ft, nil, fname)
+			_, _ = addComposer(m, ft, nil, fname)
 		}
 	}
 	return c, nil
 }
 
-func (r *Recomposer) registerAnyComposer(rt reflect.Type, fun RecomposeAnyFunc) (*composer, error) {
+// addAnyComposer adds a composer for rt to m.
+func addAnyComposer(m map[string]*composer, rt reflect.Type, fun RecomposeAnyFunc) error {
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
 	full := rt.PkgPath() + "/" + rt.Name()
 	if rt.Kind() != reflect.Struct {
-		return nil, fmt.Errorf("only structs can be recomposed. %s is not a struct type", rt)
+		return fmt.Errorf("only structs can be recomposed. %s is not a struct type", rt)
 	}
-	c := r.composers[full]
+	c := m[full]
 	if c == nil {
 		c = &composer{
 			any:   fun,
@@ -162,12 +182,14 @@ func (r *Recomposer) registerAnyComposer(rt reflect.Type, fun RecomposeAnyFunc) 
 			rtype: rt,
 		}
 		c.indexes = indexType(c.rtype)
-		r.composers[c.short] = c
-		r.composers[c.full] = c
+		m[c.short] = c
+		m[c.full] = c
 	} else {
-		c.any = fun
+		rep := *c
+		rep.any = fun
+		replaceComposer(m, c, &rep)
 	}
-	return c, nil
+	return nil
 }
 
 // Recompose simple data into more complex go types.
@@ -248,7 +270,7 @@ func (r *Recomposer) recompAny(v any) any {
 	case map[string]any:
 		if cv := tv[r.CreateKey]; cv != nil {
 			tn, _ := cv.(string)
-			if c := r.composers[tn]; c != nil {
+			if c := r.composers.get(tn); c != nil {
 				if c.fun != nil {
 					val, err := c.fun(tv)
 					if err != nil {
@@ -289,7 +311,7 @@ func (r *Recomposer) recompAny(v any) any {
 		if cv := tv[r.CreateKey]; cv != nil {
 			gn, _ := cv.(gen.String)
 			tn := string(gn)
-			if c := r.composers[tn]; c != nil {
+			if c := r.composers.get(tn); c != nil {
 				simple, _ := tv.Simplify().(map[string]any)
 				if c.fun != nil {
 					val, err := c.fun(simple)
@@ -340,7 +362,7 @@ func (r *Recomposer) recompInterface(v any, t reflect.Type) reflect.Value {
 // neither can be used.
 func (r *Recomposer) unmarshal(v, target any) bool {
 	if um, ok := target.(json.Unmarshaler); ok {
-		if comp := r.composers["json.Unmarshaler"]; comp != nil {
+		if comp := r.composers.get("json.Unmarshaler"); comp != nil {
 			b, _ := comp.any(v) // Special case. Must return []byte.
 			if err := um.UnmarshalJSON(b.([]byte)); err != nil {
 				panic(err)
@@ -366,7 +388,7 @@ func (r *Recomposer) hasComposer(rt reflect.Type) bool {
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
-	c := r.composers[rt.Name()]
+	c := r.composers.get(rt.Name())
 	return c != nil && c.rtype == rt && (c.fun != nil || c.any != nil)
 }
 
@@ -577,7 +599,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			typeName = rt.Name()
 		}
 		if !ok {
-			if c := r.composers[rt.Name()]; c != nil && c.any != nil {
+			if c := r.composers.get(rt.Name()); c != nil && c.any != nil {
 				if val, err := c.any(v); err == nil {
 					if val == nil {
 						break
@@ -614,29 +636,29 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			}
 			return
 		}
-		var im map[string]reflect.StructField
-		if c := r.composers[typeName]; c != nil {
-			if c.fun != nil {
-				if val, err := c.fun(vm); err == nil {
-					vv := reflect.ValueOf(val)
-					if vv.Type().Kind() == reflect.Pointer {
-						vv = vv.Elem()
-					}
-					rv.Set(vv)
-				} else {
-					panic(err)
-				}
-				break
-			}
-			im = c.indexes
-			if c.rtype != rt {
-				// Another type with the same name, for example a type
-				// declared in some other function.
-				im = typeIndexes(rt)
-			}
-		} else {
+		c := r.composers.get(typeName)
+		if c == nil {
+			// Some other go routine might have registered a composer by now
+			// so what is returned is handled the same as one found above.
 			c, _ = r.registerComposer(rt, nil, typeName)
-			im = c.indexes
+		}
+		if c.fun != nil {
+			if val, err := c.fun(vm); err == nil {
+				vv := reflect.ValueOf(val)
+				if vv.Type().Kind() == reflect.Pointer {
+					vv = vv.Elem()
+				}
+				rv.Set(vv)
+			} else {
+				panic(err)
+			}
+			break
+		}
+		im := c.indexes
+		if c.rtype != rt {
+			// Another type with the same name, for example a type
+			// declared in some other function.
+			im = typeIndexes(rt)
 		}
 		for k := range im {
 			sf := im[k]
