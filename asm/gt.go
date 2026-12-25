@@ -42,7 +42,11 @@ func gt(root map[string]any, at any, args ...any) any {
 		case string:
 			for _, arg := range args[1:] {
 				v := evalArg(root, at, arg)
-				if s, _ := v.(string); t0 <= s {
+				s, ok := v.(string)
+				if !ok {
+					panic(fmt.Errorf("gt of a string must be another string, not %T", v))
+				}
+				if t0 <= s {
 					answer = false
 					break
 				} else {

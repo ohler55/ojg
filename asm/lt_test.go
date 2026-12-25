@@ -71,3 +71,13 @@ func TestLtFirstArgEval(t *testing.T) {
 	)
 	tt.Equal(t, "{a:true b:false}", sen.String(root["asm"], &sopt))
 }
+
+func TestLtStringWrongType(t *testing.T) {
+	for _, arg := range []any{3, nil, true} {
+		p := asm.NewPlan([]any{
+			[]any{"set", "$.asm", []any{"lt", "abc", arg}},
+		})
+		err := p.Execute(map[string]any{})
+		tt.NotNil(t, err, arg)
+	}
+}
