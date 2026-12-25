@@ -792,8 +792,11 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		if s, ok := v.(string); ok && sf != nil && strings.Contains(sf.Tag.Get("json"), ",string") {
-			if i, err := strconv.Atoi(s); err == nil {
+			if i, err := strconv.ParseInt(s, 10, 64); err == nil {
 				convertNumeric(i, rv)
+			} else if u, uerr := strconv.ParseUint(s, 10, 64); uerr == nil {
+				// Larger than an int64 but still a valid uint64.
+				convertNumeric(u, rv)
 			} else {
 				panic(err)
 			}
