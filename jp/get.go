@@ -4,6 +4,7 @@ package jp
 
 import (
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/ohler55/ojg/gen"
@@ -1814,6 +1815,14 @@ func reflectGetWild(data any) (va []any) {
 					va = append(va, rv.Interface())
 				}
 			}
+		case reflect.Map:
+			keys := sortedMapKeys(rd)
+			for i := len(keys) - 1; 0 <= i; i-- {
+				rv := rd.MapIndex(keys[i])
+				if rv.CanInterface() {
+					va = append(va, rv.Interface())
+				}
+			}
 		case reflect.Slice, reflect.Array:
 			// Iterate in reverse order as that puts values on the stack in reverse.
 			for i := rd.Len() - 1; 0 <= i; i-- {
@@ -1825,6 +1834,16 @@ func reflectGetWild(data any) (va []any) {
 		}
 	}
 	return
+}
+
+// sortedMapKeys returns the string keys of a map in order so that a wildcard
+// gives the same result each time.
+func sortedMapKeys(rv reflect.Value) []reflect.Value {
+	keys := rv.MapKeys()
+	sort.Slice(keys, func(i, j int) bool {
+		return keys[i].String() < keys[j].String()
+	})
+	return keys
 }
 
 func reflectGetWildOne(data any) (any, bool) {
@@ -1839,6 +1858,13 @@ func reflectGetWildOne(data any) (any, bool) {
 		case reflect.Struct:
 			for i := rd.NumField() - 1; 0 <= i; i-- {
 				rv := rd.Field(i)
+				if rv.CanInterface() {
+					return rv.Interface(), true
+				}
+			}
+		case reflect.Map:
+			if keys := sortedMapKeys(rd); 0 < len(keys) {
+				rv := rd.MapIndex(keys[0])
 				if rv.CanInterface() {
 					return rv.Interface(), true
 				}
