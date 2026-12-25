@@ -304,6 +304,7 @@ func (x Expr) Has(data any) bool {
 								switch rt.Kind() {
 								case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Array, reflect.Map:
 									stack = append(stack, v)
+									stack = append(stack, fi|descentChildFlag)
 								}
 							}
 						}
@@ -331,6 +332,7 @@ func (x Expr) Has(data any) bool {
 								switch rt.Kind() {
 								case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Array, reflect.Map:
 									stack = append(stack, v)
+									stack = append(stack, fi|descentChildFlag)
 								}
 							}
 						}
@@ -359,6 +361,7 @@ func (x Expr) Has(data any) bool {
 								switch rt.Kind() {
 								case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Array, reflect.Map:
 									stack = append(stack, v)
+									stack = append(stack, fi|descentChildFlag)
 								}
 							}
 						}
@@ -387,6 +390,7 @@ func (x Expr) Has(data any) bool {
 								switch rt.Kind() {
 								case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Array, reflect.Map:
 									stack = append(stack, v)
+									stack = append(stack, fi|descentChildFlag)
 								}
 							}
 						}
@@ -422,6 +426,34 @@ func (x Expr) Has(data any) bool {
 						case map[string]any, []any, gen.Object, gen.Array, Keyed, Indexed:
 							stack = append(stack, v)
 							stack = append(stack, fi|descentChildFlag)
+						}
+					}
+				default:
+					got := reflectGetWild(tv)
+					// Put prev back and slide fi.
+					stack[len(stack)-1] = prev
+					stack = append(stack, di|descentFlag)
+					if int(fi) == len(x)-1 { // last one
+						if 0 < len(got) {
+							return true
+						}
+					}
+					for _, v = range got {
+						switch v.(type) {
+						case nil, bool, string, float64, float32,
+							int, uint, int8, int16, int32, int64, uint8, uint16, uint32, uint64,
+							gen.Bool, gen.Int, gen.Float, gen.String:
+						case map[string]any, []any, gen.Object, gen.Array, Keyed, Indexed:
+							stack = append(stack, v)
+							stack = append(stack, fi|descentChildFlag)
+						default:
+							if rt := reflect.TypeOf(v); rt != nil {
+								switch rt.Kind() {
+								case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Array, reflect.Map:
+									stack = append(stack, v)
+									stack = append(stack, fi|descentChildFlag)
+								}
+							}
 						}
 					}
 				}

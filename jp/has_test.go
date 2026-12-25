@@ -318,3 +318,52 @@ func TestHasIndexedReflect(t *testing.T) {
 		tt.Equal(t, d.expect, x.Has(data), d.src)
 	}
 }
+
+func TestHasDescentReflect(t *testing.T) {
+	type node struct {
+		X    int
+		Next *node
+		List []int
+	}
+	for i, d := range []*struct {
+		src    string
+		data   any
+		expect bool
+	}{
+		{src: "$..", data: &node{X: 1}, expect: true},
+		{src: "$..x", data: &node{X: 1}, expect: true},
+		{src: "$..y", data: &node{X: 1}, expect: false},
+		{src: "$..next.x", data: node{Next: &node{Next: &node{X: 3}}}, expect: true},
+		{src: "$..[1]", data: &node{List: []int{1, 2}}, expect: true},
+		{src: "$..[2]", data: &node{List: []int{1, 2}}, expect: false},
+		{src: "$..[1]", data: []int{1, 2}, expect: true},
+		{src: "$..", data: []int{}, expect: false},
+		{src: "$..a", data: map[string]map[string]int{"x": {"a": 3}}, expect: true},
+		{src: "$..a", data: []map[string]any{{"b": map[string]any{"a": 3}}}, expect: true},
+		{src: "$..a", data: []map[string]any{{"b": gen.Object{"a": gen.Int(3)}}}, expect: true},
+		// More than one level below a value that is not reflected.
+		{src: "$..[1]", data: map[string]any{"a": [][]int{{1, 2}}}, expect: true},
+		{src: "$..[1]", data: []any{[][]int{{1, 2}}}, expect: true},
+		{src: "$.a..[1]", data: map[string]any{"a": [][]int{{1, 2}}}, expect: true},
+		{
+			src: "$..[1]",
+			data: &keyed{ordered: ordered{entries: []*entry{
+				{key: "a", value: [][]int{{1, 2}}},
+			}}},
+			expect: true,
+		},
+		{
+			src: "$..[1]",
+			data: &indexed{ordered: ordered{entries: []*entry{
+				{key: "a", value: [][]int{{1, 2}}},
+			}}},
+			expect: true,
+		},
+	} {
+		x := jp.MustParseString(d.src)
+		tt.Equal(t, d.expect, x.Has(d.data), i, ": ", d.src)
+		if d.expect {
+			tt.Equal(t, true, 0 < len(x.Get(d.data)), i, ": ", d.src, " get")
+		}
+	}
+}
