@@ -3,6 +3,7 @@
 package pretty_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -573,4 +574,9 @@ func TestWriteNaN(t *testing.T) {
 
 	_, err = wr.Marshal(float32(math.Inf(1)))
 	tt.NotNil(t, err)
+}
+
+func TestJSONNumber(t *testing.T) {
+	data := []any{json.Number("10000000000000000000"), map[string]any{"x": json.Number("1e400")}}
+	tt.Equal(t, `[10000000000000000000, {"x": 1e400}]`, pretty.JSON(data, 80.3))
 }
