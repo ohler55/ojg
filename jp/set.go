@@ -631,15 +631,7 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 				}
 			default:
 				if int(fi) != len(x)-1 {
-					var va []any
-					if one {
-						if vv, has := reflectGetWildOne(tv); has {
-							va = []any{vv}
-						}
-					} else {
-						va = reflectGetWild(tv)
-					}
-					for _, v = range va {
+					for _, v = range reflectGetWild(tv) {
 						switch v.(type) {
 						case nil, gen.Bool, gen.Int, gen.Float, gen.String,
 							bool, string, float64, float32,
