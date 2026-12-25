@@ -1685,3 +1685,29 @@ func BenchmarkGetReflectedSlice(b *testing.B) {
 		x.Get(data)
 	}
 }
+
+func TestFirstWildcardReflect(t *testing.T) {
+	type pair struct {
+		A any
+		B any
+		C any
+	}
+	data := &pair{A: map[string]any{"x": 1}, B: map[string]any{"y": 2}, C: 3}
+	for _, d := range []struct {
+		path   string
+		data   any
+		expect any
+	}{
+		{path: "$.*", data: data, expect: map[string]any{"x": 1}},
+		{path: "$.*.x", data: data, expect: 1},
+		{path: "$.*.y", data: data, expect: 2},
+		{path: "$.*[1]", data: [][]int{{1}, {2, 3}}, expect: 3},
+		{path: "$.*[1]", data: map[string][]int{"a": {1}, "b": {2, 3}}, expect: 3},
+		{path: "$.*.*", data: []*pair{nil, {A: 1}}, expect: 1},
+	} {
+		x := jp.MustParseString(d.path)
+		tt.Equal(t, d.expect, x.First(d.data), "First ", d.path)
+		tt.Equal(t, d.expect, x.Get(d.data)[0], "Get ", d.path)
+	}
+	tt.Equal(t, nil, jp.MustParseString("$.*.z").First(data))
+}

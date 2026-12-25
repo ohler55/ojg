@@ -975,3 +975,16 @@ func TestExprSetNodeNamedValue(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, gen.Object{"a": gen.Int(1000000000)}, data)
 }
+
+func TestExprSetOneWildcardReflect(t *testing.T) {
+	type pair struct {
+		A any
+		B any
+		C any
+	}
+	data := &pair{A: map[string]any{"x": 1}, B: map[string]any{"x": 2}, C: 3}
+	err := jp.MustParseString("$.*.x").SetOne(data, 9)
+	tt.Nil(t, err)
+	tt.Equal(t, map[string]any{"x": 9}, data.A)
+	tt.Equal(t, map[string]any{"x": 2}, data.B)
+}
