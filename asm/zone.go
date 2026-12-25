@@ -13,9 +13,9 @@ func init() {
 		Eval: zone,
 		Desc: `Changes the timezone on a time to the location specified in the
 second argument. Raises an error if the first argument does not
-evaluate to a time or the location can not be determined.
-Location can be either a string or the number of minutes offset
-from UTC.`,
+evaluate to a time. Location can be either a string or the number
+of seconds offset from UTC. UTC is used if the string is not a
+known location.`,
 	})
 }
 

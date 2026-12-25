@@ -12,7 +12,7 @@ func init() {
 	Define(&Fn{
 		Name: "root",
 		Eval: root,
-		Desc: `Forms a path starting with @. The remaining string arguments are
+		Desc: `Forms a path starting with $. The remaining string arguments are
 joined with a '.' and parsed to form a jp.Expr.`,
 	})
 }
