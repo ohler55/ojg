@@ -391,6 +391,38 @@ func TestTokenizerIntLimit(t *testing.T) {
 	}
 }
 
+func TestTokenizerFracLimit(t *testing.T) {
+	for _, d := range []tokeTest{
+		{src: `0.1234567890123456`, expect: "0.1234567890123456"},
+		{src: `-0.012345678901234568`, expect: "-0.012345678901234568"},
+		{src: `0.0012345678901234567`, expect: "0.0012345678901234567"},
+		{src: `0.9223372036854775807`, expect: "0.9223372036854776"},
+		{src: `0.00001234567890123456`, expect: "number 0.00001234567890123456"},
+		{src: `0.23456789012345678901`, expect: "number 0.23456789012345678901"},
+		{src: `-7.02345678901234567890e-5`, expect: "number -7.02345678901234567890e-5"},
+		{src: `0.99999999999999999999`, expect: "number 0.99999999999999999999"},
+		{src: `0.00000000000000000001`, expect: "number 0.00000000000000000001"},
+		{src: `[3.000000000000000000000000000000000000000000000000000000000000000001,7]`,
+			expect: "[ number 3.000000000000000000000000000000000000000000000000000000000000000001 int 7 ]"},
+	} {
+		h := kindHandler{}
+		err := oj.TokenizeString(d.src, &h)
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.expect, strings.TrimSpace(string(h.buf)), d.src)
+
+		if !strings.Contains(d.expect, "number") {
+			continue
+		}
+		// The number is the same wherever a read ends.
+		for i := 1; i < len(d.src); i++ {
+			h = kindHandler{}
+			err = oj.TokenizeLoad(io.MultiReader(strings.NewReader(d.src[:i]), strings.NewReader(d.src[i:])), &h)
+			tt.Nil(t, err, d.src, i)
+			tt.Equal(t, d.expect, strings.TrimSpace(string(h.buf)), d.src, i)
+		}
+	}
+}
+
 func TestTokenizerNesting(t *testing.T) {
 	var h testHandler
 	err := oj.TokenizeString(`[{"a":[1, 2]}]`, &h)
