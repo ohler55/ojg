@@ -251,10 +251,13 @@ func (x Expr) Has(data any) bool {
 					}
 				}
 			default:
-				for _, v = range reflectGetWild(tv) {
-					if int(fi) == len(x)-1 { // last one
+				if int(fi) == len(x)-1 {
+					if reflectHasWild(tv) {
 						return true
 					}
+					break
+				}
+				for _, v = range reflectGetWild(tv) {
 					switch v.(type) {
 					case nil, bool, string, float64, float32,
 						int, uint, int8, int16, int32, int64, uint8, uint16, uint32, uint64,
@@ -755,6 +758,26 @@ func (x Expr) Has(data any) bool {
 				fi++
 				f = x[fi]
 				stack = append(stack, fi)
+			}
+		}
+	}
+	return false
+}
+
+// A terminal wildcard only needs to know if a child exists. Avoid collecting
+// every reflected value (and sorting map keys) just to test for a match.
+func reflectHasWild(data any) bool {
+	if isNil(data) {
+		return false
+	}
+	rv := reflect.Indirect(reflect.ValueOf(data))
+	switch rv.Kind() {
+	case reflect.Map, reflect.Slice, reflect.Array:
+		return 0 < rv.Len()
+	case reflect.Struct:
+		for i := 0; i < rv.NumField(); i++ {
+			if rv.Field(i).CanInterface() {
+				return true
 			}
 		}
 	}
