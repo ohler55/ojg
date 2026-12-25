@@ -58,6 +58,19 @@ func (x Expr) MustRemoveOne(data any) any {
 	switch r := last.(type) {
 	case *Filter:
 		return sx.modify(data, func(element any) (any, bool) { return r.removeOne(element, data) }, true)
+	case Child:
+		// The removal from a Keyed is not reported as a change since the
+		// Keyed itself is still the same and does not have to be replaced.
+		var removed bool
+		return sx.modify(data, func(element any) (any, bool) {
+			if removed {
+				return element, false
+			}
+			if k, ok := element.(Keyed); ok {
+				_, removed = k.ValueForKey(string(r))
+			}
+			return r.remove(element)
+		}, true)
 	case oneRemover:
 		return sx.modify(data, r.removeOne, true)
 	case remover:
