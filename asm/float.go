@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/ohler55/ojg/internal/timeconv"
 )
 
 func init() {
@@ -31,7 +33,7 @@ func floatEval(root map[string]any, at any, args ...any) (f any) {
 			f = nil
 		}
 	case time.Time:
-		f = float64(v.UnixNano()) / 1000000000.0
+		f = timeconv.UnixSeconds(v)
 	}
 	return
 }
