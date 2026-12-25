@@ -387,6 +387,38 @@ func TestParserParseCallbackAlt(t *testing.T) {
 	tt.Equal(t, "abc", string(results))
 }
 
+func TestParserParseCallbackAdjacent(t *testing.T) {
+	for _, d := range []struct {
+		src    string
+		expect string
+	}{
+		{src: "1// a\n2// b\n3", expect: "1 2 3"},
+		{src: "1// a\n", expect: "1"},
+		{src: "0/* a */-1.5/* b */2e3/* c */4", expect: "0 -1.5 2000 4"},
+		{src: "1{a:2}3{b:4}", expect: "1 map[a:2] 3 map[b:4]"},
+		{src: "1[2]3[4]", expect: "1 [2] 3 [4]"},
+		{src: "abc// a\ntrue{b:1}null[2]x", expect: "abc true map[b:1] <nil> [2] x"},
+	} {
+		var results []string
+		cb := func(v any) { results = append(results, fmt.Sprintf("%v", v)) }
+		var p sen.Parser
+		_, err := p.Parse([]byte(d.src), cb)
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.expect, strings.Join(results, " "), d.src)
+
+		// A read can also end inside a token.
+		results = results[:0]
+		_, err = p.ParseReader(iotest.OneByteReader(strings.NewReader(d.src)), cb)
+		tt.Nil(t, err, d.src)
+		tt.Equal(t, d.expect, strings.Join(results, " "), d.src)
+	}
+	// Without a callback only one value is allowed.
+	for _, src := range []string{"1// a\n2", "1{a:2}", "1[2]"} {
+		_, err := sen.Parse([]byte(src))
+		tt.NotNil(t, err, src)
+	}
+}
+
 func TestParserParseReaderCallback(t *testing.T) {
 	var results []byte
 	cb := func(n any) {
