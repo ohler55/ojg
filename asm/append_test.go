@@ -37,3 +37,16 @@ func TestAppendArgType(t *testing.T) {
 	err := p.Execute(map[string]any{})
 	tt.NotNil(t, err)
 }
+
+func TestAppendTwice(t *testing.T) {
+	root := testPlan(t,
+		`[
+           [set $.asm.x [list 1 2 3]]
+           [set $.asm.a [append $.asm.x 4]]
+           [set $.asm.b [append $.asm.x 5]]
+         ]`,
+		"{src: []}",
+	)
+	tt.Equal(t,
+		`{a:[1 2 3 4] b:[1 2 3 5] x:[1 2 3]}`, sen.String(root["asm"], &sopt))
+}

@@ -25,6 +25,9 @@ func appendEval(root map[string]any, at any, args ...any) any {
 		panic(fmt.Errorf("append expected an array argument, not a %T", v))
 	}
 	v = evalArg(root, at, args[1])
+	// Make a copy so arrays appended to the same source do not share storage.
+	result := make([]any, len(list), len(list)+1)
+	copy(result, list)
 
-	return append(list, v)
+	return append(result, v)
 }
