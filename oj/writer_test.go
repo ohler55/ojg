@@ -1776,3 +1776,36 @@ func TestWriteStructOmitEmptyTagNested(t *testing.T) {
 	tt.Equal(t, `{"main":{},"meta":{"refs":[{}]}}`, oj.JSON(&o, &ojg.Options{Sort: true, UseTags: true, OmitEmpty: true}))
 	tt.Equal(t, `{"main":{"kind":""},"meta":{"name":"","refs":[{"kind":""}]}}`, oj.JSON(&o, &ojg.Options{Sort: true, UseTags: true}))
 }
+
+type quotedPtrs struct {
+	B   *bool    `json:"b,string"`
+	I   *int     `json:"i,string"`
+	I8  *int8    `json:"i8,string"`
+	I16 *int16   `json:"i16,string"`
+	I32 *int32   `json:"i32,string"`
+	I64 *int64   `json:"i64,string"`
+	U   *uint    `json:"u,string"`
+	U8  *uint8   `json:"u8,string"`
+	U16 *uint16  `json:"u16,string"`
+	U32 *uint32  `json:"u32,string"`
+	U64 *uint64  `json:"u64,omitempty,string"`
+	F32 *float32 `json:"f32,string"`
+	F64 *float64 `json:"f64,string"`
+	// The string option is ignored for these.
+	S *string    `json:"s,string,omitempty"`
+	T *time.Time `json:"t,string,omitempty"`
+}
+
+func TestMarshalQuotedPointers(t *testing.T) {
+	b, i, i8, i16, i32, i64 := true, -1, int8(-2), int16(-3), int32(-4), int64(-5)
+	u, u8, u16, u32, u64 := uint(1), uint8(2), uint16(3), uint32(4), uint64(math.MaxUint64)
+	f32, f64, s, when := float32(1.5), 2.5, "x", time.Unix(0, 0).UTC()
+	opt := ojg.Options{UseTags: true, Sort: true, TimeFormat: time.RFC3339}
+	q := quotedPtrs{
+		B: &b, I: &i, I8: &i8, I16: &i16, I32: &i32, I64: &i64,
+		U: &u, U8: &u8, U16: &u16, U32: &u32, U64: &u64,
+		F32: &f32, F64: &f64, S: &s, T: &when,
+	}
+	tt.Equal(t, `{"b":"true","f32":"1.5","f64":"2.5","i":"-1","i16":"-3","i32":"-4","i64":"-5","i8":"-2","s":"x","t":"1970-01-01T00:00:00Z","u":"1","u16":"3","u32":"4","u64":"18446744073709551615","u8":"2"}`, oj.JSON(&q, &opt))
+	tt.Equal(t, `{"b":null,"f32":null,"f64":null,"i":"-1","i16":null,"i32":null,"i64":null,"i8":null,"u":null,"u16":null,"u32":null,"u8":null}`, oj.JSON(quotedPtrs{I: &i}, &opt))
+}
