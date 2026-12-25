@@ -151,7 +151,8 @@ func (x Expr) GetNodes(n gen.Node) (results []gen.Node) {
 				switch tv := prev.(type) {
 				case gen.Object:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if fi == index(len(x))-1 { // last one
 						for _, v = range tv {
@@ -165,9 +166,13 @@ func (x Expr) GetNodes(n gen.Node) (results []gen.Node) {
 							stack = append(stack, fi|descentChildFlag)
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case gen.Array:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if fi == index(len(x))-1 { // last one
 						for _, v = range tv {
@@ -181,6 +186,9 @@ func (x Expr) GetNodes(n gen.Node) (results []gen.Node) {
 							stack = append(stack, v)
 							stack = append(stack, fi|descentChildFlag)
 						}
+					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
 					}
 				}
 			} else {
@@ -440,7 +448,8 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 				switch tv := prev.(type) {
 				case gen.Object:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if fi == index(len(x))-1 { // last one
 						for _, v = range tv {
@@ -454,9 +463,13 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 							stack = append(stack, fi|descentChildFlag)
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case gen.Array:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if fi == index(len(x))-1 { // last one
 						if 0 < len(tv) {
@@ -470,6 +483,9 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 							stack = append(stack, v)
 							stack = append(stack, fi|descentChildFlag)
 						}
+					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
 					}
 				}
 			} else {
