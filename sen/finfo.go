@@ -273,20 +273,17 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 		fi.iAppend = float64AppendFuncs[fx|embedMask]
 
 	case reflect.String:
-		if fi.rt == numberType && !asString {
-			if omitEmpty {
-				fi.Append = appendNumberNotEmpty
-			} else {
-				fi.Append = appendNumber
-			}
-			fi.iAppend = fi.Append
-		} else if omitEmpty {
+		switch {
+		case fi.rt == numberType && !asString && omitEmpty:
+			fi.Append = appendNumberNotEmpty
+		case fi.rt == numberType && !asString:
+			fi.Append = appendNumber
+		case omitEmpty:
 			fi.Append = appendSENStringNotEmpty
-			fi.iAppend = appendSENStringNotEmpty
-		} else {
+		default:
 			fi.Append = appendSENString
-			fi.iAppend = appendSENString
 		}
+		fi.iAppend = fi.Append
 	case reflect.Struct:
 		fi.elem = getTypeStruct(fi.rt, true, elemOmitEmpty)
 		fi.Append = appendJustKey
