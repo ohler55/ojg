@@ -194,6 +194,34 @@ func TestTokenizerLoadErrorPosition(t *testing.T) {
 	}
 }
 
+func TestTokenizerBlockComment(t *testing.T) {
+	for _, d := range []tokeTest{
+		{src: "[1 /**/ 2\n]", expect: "[ 1 2 ]"},
+		{src: "[abc/* x */1/* y */2.5/***/]", expect: "[ abc 1 2.5 ]"},
+		{src: "{a:/* x ** y * / 'z' ] */1 /* b:2 */ c:3}", expect: "{ a: 1 c: 3 }"},
+		{src: "/** x\n * y *\n **/\n{a:1}", expect: "{ a: 1 }"},
+		{src: "1/* x */2 // y\n/* z */", expect: "1 2"},
+		{src: "[1 /* x\n * y *\n */ #]", err: "unexpected character '#' at 3:5"},
+		{src: "[1 /* x *\n/ y */ 2]", expect: "[ 1 2 ]"},
+		{src: "{a/* x */1}", err: "expected a colon, not '/' at 1:3"},
+		{src: "[1 /* x ]", err: "not closed at 1:10"},
+		{src: "1 /* x", err: "incomplete JSON at 1:7"},
+		{src: "1 /* x *", err: "incomplete JSON at 1:9"},
+	} {
+		for i := 0; i <= len(d.src); i++ {
+			h := testHandler{}
+			err := sen.TokenizeLoad(io.MultiReader(strings.NewReader(d.src[:i]), strings.NewReader(d.src[i:])), &h)
+			if 0 < len(d.expect) {
+				tt.Nil(t, err, d.src, i)
+				tt.Equal(t, d.expect, strings.TrimSpace(string(h.buf)), i, ": ", d.src)
+			} else {
+				tt.NotNil(t, err, d.src, i)
+				tt.Equal(t, d.err, err.Error(), i, ": ", d.src)
+			}
+		}
+	}
+}
+
 func TestTokenizerReuseAfterError(t *testing.T) {
 	for _, src := range []string{`{a:1 #}`, `{a:"x" + "y"}`} {
 		toker := sen.Tokenizer{}
