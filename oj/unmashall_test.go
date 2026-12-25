@@ -302,6 +302,64 @@ func TestUnmarshalNull(t *testing.T) {
 	tt.Equal(t, []any{nil, 1.0}, list)
 }
 
+type point struct{ x, y int }
+
+func (p point) MarshalJSON() ([]byte, error) {
+	return []byte(fmt.Sprintf(`{"at":[%d,%d]}`, p.x, p.y)), nil
+}
+
+func (p *point) UnmarshalJSON(b []byte) error {
+	var v struct{ At [2]int }
+	err := json.Unmarshal(b, &v)
+	p.x, p.y = v.At[0], v.At[1]
+	return err
+}
+
+type onOff bool
+
+func (o onOff) MarshalText() ([]byte, error) {
+	if o {
+		return []byte("on"), nil
+	}
+	return []byte("off"), nil
+}
+
+func (o *onOff) UnmarshalText(b []byte) error {
+	*o = string(b) == "on"
+	return nil
+}
+
+func TestUnmarshalMarshaledField(t *testing.T) {
+	type sample struct {
+		Time   *time.Time
+		Nil    *time.Time
+		Big    *big.Int
+		IP     *net.IP
+		Point  *point
+		Switch onOff
+		SwPtr  *onOff
+	}
+	when := time.Date(2026, time.January, 2, 3, 4, 5, 6000, time.UTC)
+	ip := net.IPv4(1, 2, 3, 4)
+	on := onOff(true)
+	src := sample{
+		Time: &when, Big: big.NewInt(1234567), IP: &ip, Point: &point{x: 1, y: 2}, Switch: on, SwPtr: &on,
+	}
+	for _, marshal := range []func(any) ([]byte, error){
+		json.Marshal,
+		func(v any) ([]byte, error) { return oj.Marshal(v) },
+	} {
+		b, err := marshal(&src)
+		tt.Nil(t, err)
+		var dest sample
+		tt.Nil(t, oj.Unmarshal(b, &dest), string(b))
+		tt.Equal(t, true, reflect.DeepEqual(src, dest), string(b))
+	}
+	var dest sample
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"Time":"yesterday"}`), &dest))
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"Point":{"at":"here"}}`), &dest))
+}
+
 func TestUnmarshalOverflow(t *testing.T) {
 	var i8 int8
 	tt.NotNil(t, oj.Unmarshal([]byte(`1000`), &i8))
