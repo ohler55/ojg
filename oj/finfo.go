@@ -23,6 +23,8 @@ const (
 	aChanged
 )
 
+var numberType = reflect.TypeOf(json.Number(""))
+
 type appendStatus byte
 
 type appendFunc func(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus)
@@ -61,6 +63,24 @@ func appendStringNotEmpty(fi *finfo, buf []byte, rv reflect.Value, addr uintptr,
 	buf = ojg.AppendJSONString(buf, s, safe)
 
 	return buf, nil, aWrote
+}
+
+func appendNumber(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
+	v := rv.FieldByIndex(fi.index).String()
+	if len(v) == 0 {
+		v = "0" // the same as encoding/json
+	}
+	buf = append(buf, fi.jkey...)
+	buf = append(buf, v...)
+
+	return buf, nil, aWrote
+}
+
+func appendNumberNotEmpty(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
+	if rv.FieldByIndex(fi.index).Len() == 0 {
+		return buf, nil, aSkip
+	}
+	return appendNumber(fi, buf, rv, addr, safe)
 }
 
 func appendJustKey(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
@@ -253,7 +273,14 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 		fi.iAppend = float64AppendFuncs[fx|embedMask]
 
 	case reflect.String:
-		if omitEmpty {
+		if fi.rt == numberType && !asString {
+			if omitEmpty {
+				fi.Append = appendNumberNotEmpty
+			} else {
+				fi.Append = appendNumber
+			}
+			fi.iAppend = fi.Append
+		} else if omitEmpty {
 			fi.Append = appendStringNotEmpty
 			fi.iAppend = appendStringNotEmpty
 		} else {
