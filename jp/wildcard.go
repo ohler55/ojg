@@ -302,6 +302,15 @@ func (f Wildcard) locate(pp Expr, data, root any, rest Expr, max int) (locs []Ex
 						}
 					}
 				}
+			case reflect.Map:
+				for _, k := range sortedMapKeys(rd) {
+					if rd.MapIndex(k).CanInterface() {
+						locs = locateAppendFrag(locs, pp, Child(k.String()))
+						if 0 < max && max <= len(locs) {
+							break
+						}
+					}
+				}
 			}
 		} else {
 			cp := append(pp, nil) // place holder
@@ -322,6 +331,17 @@ func (f Wildcard) locate(pp Expr, data, root any, rest Expr, max int) (locs []Ex
 					rv := rd.Index(i)
 					if rv.CanInterface() {
 						cp[len(pp)] = Nth(i)
+						locs = locateContinueFrag(locs, cp, rv.Interface(), root, rest, max)
+						if 0 < max && max <= len(locs) {
+							break
+						}
+					}
+				}
+			case reflect.Map:
+				for _, k := range sortedMapKeys(rd) {
+					rv := rd.MapIndex(k)
+					if rv.CanInterface() {
+						cp[len(pp)] = Child(k.String())
 						locs = locateContinueFrag(locs, cp, rv.Interface(), root, rest, max)
 						if 0 < max && max <= len(locs) {
 							break

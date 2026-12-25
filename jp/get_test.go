@@ -1633,6 +1633,49 @@ func TestFirstFoundReflectedSlice(t *testing.T) {
 	tt.Equal(t, 2, jp.MustParseString("[:][::-1].x").First(groups))
 }
 
+func TestWildcardReflectedMap(t *testing.T) {
+	type key string
+	for i, d := range []struct {
+		path   string
+		data   any
+		expect string
+		first  string
+		locs   string
+	}{
+		{path: "$.*", data: map[string]int{"b": 2, "a": 1, "c": 3},
+			expect: "[1 2 3]", first: "1", locs: "[$.a $.b $.c]"},
+		{path: "$.*", data: &map[key]int{"b": 2, "a": 1},
+			expect: "[1 2]", first: "1", locs: "[$.a $.b]"},
+		{path: "$.*.x", data: map[string]map[string]int{"q": {"x": 2}, "p": {"x": 1}},
+			expect: "[1 2]", first: "1", locs: "[$.p.x $.q.x]"},
+		{path: "$.*[1]", data: map[string]any{"a": map[string][]int{"q": {3, 4}, "p": {1, 2}}},
+			expect: "[]", first: "null", locs: "[]"},
+		{path: "$.a.*[1]", data: map[string]any{"a": map[string][]int{"q": {3, 4}, "p": {1, 2}}},
+			expect: "[2 4]", first: "2", locs: `["$.a.p[1]" "$.a.q[1]"]`},
+		{path: "$.*", data: map[string]int{}, expect: "[]", first: "null", locs: "[]"},
+	} {
+		x := jp.MustParseString(d.path)
+		tt.Equal(t, d.expect, pretty.SEN(x.Get(d.data)), i, ": Get ", d.path)
+		tt.Equal(t, d.first, pretty.SEN(x.First(d.data)), i, ": First ", d.path)
+		tt.Equal(t, d.first != "null", x.Has(d.data), i, ": Has ", d.path)
+		locs := []any{}
+		for _, loc := range x.Locate(d.data, 0) {
+			locs = append(locs, loc.String())
+		}
+		tt.Equal(t, d.locs, pretty.SEN(locs), i, ": Locate ", d.path)
+		if 0 < len(locs) {
+			one := x.Locate(d.data, 1)
+			tt.Equal(t, 1, len(one), i, ": Locate max ", d.path)
+			tt.Equal(t, locs[0], one[0].String(), i, ": Locate max ", d.path)
+		}
+	}
+	data := map[string]map[string]int{"p": {"x": 1}, "q": {"x": 2}}
+	tt.Nil(t, jp.MustParseString("$.*.x").Set(data, 5))
+	tt.Equal(t, "{p: {x: 5} q: {x: 5}}", pretty.SEN(data))
+	tt.Nil(t, jp.MustParseString("$.*.x").SetOne(data, 7))
+	tt.Equal(t, "{p: {x: 7} q: {x: 5}}", pretty.SEN(data))
+}
+
 func BenchmarkGetReflectedSlice(b *testing.B) {
 	data := make([]int, 1024)
 	x := jp.MustParseString("[:]")
