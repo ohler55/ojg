@@ -116,22 +116,22 @@ func MustNewRecomposer(
 
 	r := Recomposer{
 		CreateKey:     createKey,
-		composers:     map[string]*composer{},
+		composers:     &composerMap{},
 		NumConvMethod: ojg.DefaultNumConvMethod,
 	}
-	for v, fun := range composers {
-		rt := reflect.TypeOf(v)
-		if _, err := r.registerComposer(rt, fun, ""); err != nil {
-			panic(err)
-		}
-	}
-	if 0 < len(anyComposers) {
-		for v, fun := range anyComposers[0] {
-			rt := reflect.TypeOf(v)
-			if _, err := r.registerAnyComposer(rt, fun); err != nil {
+	r.composers.update(func(m map[string]*composer) {
+		for v, fun := range composers {
+			if _, err := addComposer(m, reflect.TypeOf(v), fun, ""); err != nil {
 				panic(err)
 			}
 		}
-	}
+		if 0 < len(anyComposers) {
+			for v, fun := range anyComposers[0] {
+				if err := addAnyComposer(m, reflect.TypeOf(v), fun); err != nil {
+					panic(err)
+				}
+			}
+		}
+	})
 	return &r
 }
