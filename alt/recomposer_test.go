@@ -549,6 +549,36 @@ func TestRecomposeTagsLargeInt(t *testing.T) {
 	tt.NotNil(t, err, "negative for a uint64")
 }
 
+type quotedPointers struct {
+	B *bool    `json:"b,string"`
+	I *int     `json:"i,string"`
+	U *uint64  `json:"u,string"`
+	F *float64 `json:"f,string"`
+	N *int     `json:"n"`
+}
+
+func TestRecomposeTagsPointer(t *testing.T) {
+	var q quotedPointers
+	_, err := alt.Recompose(map[string]any{"b": "true", "i": "-3", "u": "18446744073709551615", "f": "1.5"}, &q)
+	tt.Nil(t, err, "Recompose")
+	tt.Equal(t, true, *q.B)
+	tt.Equal(t, -3, *q.I)
+	tt.Equal(t, true, uint64(math.MaxUint64) == *q.U, "max uint64")
+	tt.Equal(t, 1.5, *q.F)
+
+	q = quotedPointers{}
+	_, err = alt.Recompose(map[string]any{"b": false, "i": 4, "u": nil}, &q)
+	tt.Nil(t, err, "Recompose not quoted")
+	tt.Equal(t, false, *q.B)
+	tt.Equal(t, 4, *q.I)
+	tt.Equal(t, true, q.U == nil)
+
+	_, err = alt.Recompose(map[string]any{"i": "x"}, &q)
+	tt.NotNil(t, err, "not a number")
+	_, err = alt.Recompose(map[string]any{"n": "3"}, &q)
+	tt.NotNil(t, err, "no string option")
+}
+
 func TestRecomposeTags(t *testing.T) {
 	src := map[string]any{"v": 3, "Title": 2, "skip": 7, "-": 4, "str": "1"}
 	var out Anno

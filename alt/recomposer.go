@@ -824,7 +824,12 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 		}
 		ev := reflect.New(rv.Type().Elem())
 		if !r.unmarshalField(v, ev) {
-			r.recomp(v, ev, "")
+			if _, ok := v.(string); ok && sf != nil && isBoolOrNumber(ev.Elem().Kind()) {
+				// The string option of a json tag also applies to a pointer.
+				r.setValue(v, ev.Elem(), sf, parent)
+			} else {
+				r.recomp(v, ev, "")
+			}
 		}
 		rv.Set(ev)
 	default:
@@ -836,6 +841,10 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 		}
 		r.recomp(v, rv, parent)
 	}
+}
+
+func isBoolOrNumber(k reflect.Kind) bool {
+	return reflect.Bool <= k && k <= reflect.Float64 && k != reflect.Uintptr
 }
 
 // fieldByIndexAlloc is the same as reflect.Value.FieldByIndex except that a
