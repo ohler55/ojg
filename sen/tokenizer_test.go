@@ -170,6 +170,11 @@ func TestTokenizerLoadErrorPosition(t *testing.T) {
 		{src: "[" + pad + "1.x]", expect: "invalid number at 1:5004"},
 		{src: "[" + pad, expect: "not closed at 1:5002"},
 		{src: "[\n }", expect: "unexpected object close at 2:2"},
+		// The first read ends after the "[f" or the "[1".
+		{src: pad[:4093] + "\n[f(1)]", expect: "unexpected character '(' at 2:3"},
+		{src: pad[:4093] + "\n[f)]", expect: "unexpected character ')' at 2:3"},
+		{src: pad[:4093] + "\n[1)2]", expect: "invalid number at 2:3"},
+		{src: pad[:4093] + "\n[f:1]", expect: "unexpected character ':' at 2:3"},
 	} {
 		for _, mode := range []string{"Parse", "Load", "Load one byte"} {
 			var toker sen.Tokenizer
@@ -186,6 +191,18 @@ func TestTokenizerLoadErrorPosition(t *testing.T) {
 				t.Errorf("%d %s: expected %q, got %v", i, mode, d.expect, err)
 			}
 		}
+	}
+}
+
+func TestTokenizerReuseAfterError(t *testing.T) {
+	for _, src := range []string{`{a:1 #}`, `{a:"x" + "y"}`} {
+		toker := sen.Tokenizer{}
+		h := testHandler{}
+		tt.NotNil(t, toker.Parse([]byte(src), &oj.ZeroHandler{}), src)
+		tt.Nil(t, toker.Parse([]byte("[1]"), &h), src)
+		tt.NotNil(t, toker.Load(strings.NewReader(src), &oj.ZeroHandler{}), src)
+		tt.Nil(t, toker.Load(strings.NewReader("[2]"), &h), src)
+		tt.Equal(t, "[ 1 ] [ 2 ] ", string(h.buf), src)
 	}
 }
 
@@ -332,6 +349,11 @@ func TestTokenizerMany(t *testing.T) {
 		{src: `{123// comment`, err: "expected a key at 1:5"},
 		{src: `{123{}}`, err: "expected a key at 1:5"},
 		{src: `{[]]}`, err: "expected a key at 1:2"},
+		{src: `[)]`, err: "unexpected character ')' at 1:2"},
+		{src: `[0)1]`, err: "invalid number at 1:3"},
+		{src: `[1.5)2]`, err: "invalid number at 1:5"},
+		{src: `[1e2)3]`, err: "invalid number at 1:5"},
+		{src: `["a" + "b"]`, err: "unexpected character '+' at 1:6"},
 
 		{src: "[0 1,2]", expect: "[ 0 1 2 ]"},
 		{src: "[0[1[2]]]", expect: "[ 0 [ 1 [ 2 ] ] ]"},
