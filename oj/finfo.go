@@ -78,6 +78,55 @@ func appendPtrNotEmpty(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, sa
 	return buf, v, aJustKey
 }
 
+// quotedAppend returns the function that writes a value of type rt in quotes
+// or nil if the string option of a json tag does not apply to the type.
+func quotedAppend(rt reflect.Type) appendFunc {
+	if f, af := whichAppend(rt, false); f != nil || af != nil {
+		return nil
+	}
+	switch rt.Kind() {
+	case reflect.Bool:
+		return boolAppendFuncs[strMask]
+	case reflect.Int:
+		return intAppendFuncs[strMask]
+	case reflect.Int8:
+		return int8AppendFuncs[strMask]
+	case reflect.Int16:
+		return int16AppendFuncs[strMask]
+	case reflect.Int32:
+		return int32AppendFuncs[strMask]
+	case reflect.Int64:
+		return int64AppendFuncs[strMask]
+	case reflect.Uint:
+		return uintAppendFuncs[strMask]
+	case reflect.Uint8:
+		return uint8AppendFuncs[strMask]
+	case reflect.Uint16:
+		return uint16AppendFuncs[strMask]
+	case reflect.Uint32:
+		return uint32AppendFuncs[strMask]
+	case reflect.Uint64:
+		return uint64AppendFuncs[strMask]
+	case reflect.Float32:
+		return float32AppendFuncs[strMask]
+	case reflect.Float64:
+		return float64AppendFuncs[strMask]
+	}
+	return nil
+}
+
+// appendPtrAsString writes the value a pointer refers to in quotes. A nil
+// pointer is left to the nilAppend function.
+func appendPtrAsString(nilAppend, quoted appendFunc) appendFunc {
+	return func(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
+		v := rv.FieldByIndex(fi.index)
+		if v.IsNil() {
+			return nilAppend(fi, buf, rv, addr, safe)
+		}
+		return quoted(&finfo{jkey: fi.jkey}, buf, v.Elem(), v.Pointer(), safe)
+	}
+}
+
 func appendSliceNotEmpty(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
 	fv := rv.FieldByIndex(fi.index)
 	if fv.Len() == 0 {
@@ -229,6 +278,12 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 		} else {
 			fi.Append = appendJustKey
 			fi.iAppend = appendJustKey
+		}
+		if asString {
+			if qf := quotedAppend(fi.rt.Elem()); qf != nil {
+				fi.Append = appendPtrAsString(fi.Append, qf)
+				fi.iAppend = fi.Append
+			}
 		}
 	case reflect.Interface:
 		if omitEmpty {
