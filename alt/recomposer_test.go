@@ -904,6 +904,52 @@ func TestRecomposeUnmarshallerScalar(t *testing.T) {
 	}
 }
 
+type Label string
+
+func (l *Label) UnmarshalText(b []byte) error {
+	return fmt.Errorf("should not be called")
+}
+
+func TestRecomposeUnmarshallerNamedField(t *testing.T) {
+	type RankWrap struct {
+		F Rank
+		P *Rank
+		T *TagMap
+		D *time.Duration // no functions to unmarshal with
+		S *Label
+	}
+	r := alt.MustNewRecomposer("^", nil)
+	r.RegisterUnmarshalerComposer(recomposeToJSON)
+	var wrap RankWrap
+	_ = r.MustRecompose(map[string]any{
+		"f": "rank 3",
+		"p": "rank 4",
+		"t": []any{map[string]any{"key": "k1", "value": 1}},
+		"d": 5,
+		"s": "abc",
+	}, &wrap)
+	tt.Equal(t, 3, int(wrap.F))
+	tt.Equal(t, 4, int(*wrap.P))
+	tt.Equal(t, 1, (*wrap.T)["k1"])
+	tt.Equal(t, 5, int(*wrap.D))
+	tt.Equal(t, "abc", string(*wrap.S))
+
+	// Numbers from Decompose() are set as they are.
+	_ = r.MustRecompose(map[string]any{"f": 1, "p": 2}, &wrap)
+	tt.Equal(t, 1, int(wrap.F))
+	tt.Equal(t, 2, int(*wrap.P))
+
+	for _, src := range []map[string]any{
+		{"f": "1"},
+		{"p": "1"},
+		{"t": []any{map[string]any{"key": "fail", "value": 1}}},
+		{"d": "1s"},
+	} {
+		_, err := r.Recompose(src, &wrap)
+		tt.NotNil(t, err)
+	}
+}
+
 func TestRecomposeSameName(t *testing.T) {
 	r := alt.MustNewRecomposer("^", nil)
 	first := func() int {
@@ -1517,7 +1563,8 @@ func TestRecomposeBytes(t *testing.T) {
 	// Not base64 since the type has a text form of its own.
 	var hp struct{ Hex *hexBytes }
 	_, err = r.Recompose(map[string]any{"hex": "6869"}, &hp)
-	tt.NotNil(t, err)
+	tt.Nil(t, err)
+	tt.Equal(t, "hi", string(*hp.Hex))
 }
 
 func TestRecomposeBytesAsString(t *testing.T) {

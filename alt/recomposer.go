@@ -406,6 +406,23 @@ func (r *Recomposer) recompElem(v any, ev reflect.Value, um bool) {
 	r.recomp(v, ev, "")
 }
 
+// unmarshalField sets the field, or the new value for a pointer field, that fp
+// points to with an unmarshal function. It returns false if there is none. A
+// string is always set as it is, and a number or bool type only uses the
+// function to read a string. That way the values from Decompose() still work.
+func (r *Recomposer) unmarshalField(v any, fp reflect.Value) bool {
+	switch fp.Type().Elem().Kind() {
+	case reflect.String:
+		return false
+	case reflect.Struct, reflect.Slice, reflect.Array, reflect.Map:
+	default:
+		if _, ok := v.(string); !ok {
+			return false
+		}
+	}
+	return r.canUnmarshal(fp.Type()) && r.unmarshal(v, fp.Interface())
+}
+
 // recompKey converts k to a map key of the type kt. An UnmarshalText() function
 // is used if there is one, the same as encoding/json does. A number or bool type
 // with a String() function is not read from what that function returns.
@@ -769,7 +786,7 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 			} else {
 				panic(err)
 			}
-		} else {
+		} else if !r.unmarshalField(v, rv.Addr()) {
 			rv.Set(reflect.ValueOf(v))
 		}
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -780,7 +797,7 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 			} else {
 				panic(err)
 			}
-		} else {
+		} else if !r.unmarshalField(v, rv.Addr()) {
 			convertNumeric(v, rv)
 		}
 	case reflect.Float32, reflect.Float64:
@@ -790,7 +807,7 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 			} else {
 				panic(err)
 			}
-		} else {
+		} else if !r.unmarshalField(v, rv.Addr()) {
 			convertNumeric(v, rv)
 		}
 	case reflect.String:
@@ -803,7 +820,9 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 			break
 		}
 		ev := reflect.New(rv.Type().Elem())
-		r.recomp(v, ev, "")
+		if !r.unmarshalField(v, ev) {
+			r.recomp(v, ev, "")
+		}
 		rv.Set(ev)
 	default:
 		if r.unmarshal(v, rv.Addr().Interface()) {
