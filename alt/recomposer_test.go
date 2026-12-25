@@ -525,6 +525,30 @@ type BooFlu struct {
 	Flu float64 `json:",string"`
 }
 
+type quotedInts struct {
+	U uint64 `json:"u,string"`
+	I int64  `json:"i,string"`
+}
+
+func TestRecomposeTagsLargeInt(t *testing.T) {
+	var q quotedInts
+	_, err := alt.Recompose(map[string]any{"u": "18446744073709551615", "i": "-9223372036854775808"}, &q)
+	tt.Nil(t, err, "Recompose")
+	tt.Equal(t, true, uint64(math.MaxUint64) == q.U, "max uint64")
+	tt.Equal(t, true, int64(math.MinInt64) == q.I, "min int64")
+
+	_, err = alt.Recompose(map[string]any{"u": "9223372036854775808"}, &q)
+	tt.Nil(t, err, "Recompose")
+	tt.Equal(t, true, uint64(math.MaxInt64)+1 == q.U, "max int64 + 1")
+
+	_, err = alt.Recompose(map[string]any{"u": "18446744073709551616"}, &q)
+	tt.NotNil(t, err, "too large for a uint64")
+	_, err = alt.Recompose(map[string]any{"i": "9223372036854775808"}, &q)
+	tt.NotNil(t, err, "too large for an int64")
+	_, err = alt.Recompose(map[string]any{"u": "-1"}, &q)
+	tt.NotNil(t, err, "negative for a uint64")
+}
+
 func TestRecomposeTags(t *testing.T) {
 	src := map[string]any{"v": 3, "Title": 2, "skip": 7, "-": 4, "str": "1"}
 	var out Anno

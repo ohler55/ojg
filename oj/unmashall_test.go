@@ -439,3 +439,17 @@ func TestUnmarshalBytes(t *testing.T) {
 	// The shared recomposer is not changed.
 	tt.Equal(t, 0, alt.DefaultRecomposer.BytesAs)
 }
+
+func TestUnmarshalQuotedUint64(t *testing.T) {
+	type Post struct {
+		ID uint64 `json:"id,string"`
+	}
+	b, err := oj.Marshal(&Post{ID: math.MaxUint64})
+	tt.Nil(t, err)
+	tt.Equal(t, `{"id":"18446744073709551615"}`, string(b))
+
+	var p Post
+	err = oj.Unmarshal(b, &p)
+	tt.Nil(t, err)
+	tt.Equal(t, true, uint64(math.MaxUint64) == p.ID)
+}
