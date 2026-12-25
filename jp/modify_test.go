@@ -325,6 +325,93 @@ func TestExprModifyKeyedDescent(t *testing.T) {
 	tt.Equal(t, 16, jp.C("c").C("c1").First(result))
 }
 
+func TestExprModifyKeyedFilter(t *testing.T) {
+	values := jp.MustParseString("c.*")
+	for _, d := range []struct {
+		path string
+		all  []any
+		one  []any
+	}{
+		{path: "c[?(@ > 11)]", all: []any{11, 22, 23}, one: []any{11, 22, 13}},
+		{path: "c[?(@ >= $.c.c1)]", all: []any{21, 22, 23}, one: []any{21, 12, 13}},
+		{path: "c[?(@ > 13)]", all: []any{11, 12, 13}, one: []any{11, 12, 13}},
+	} {
+		add := func(element any) (any, bool) {
+			return element.(int) + 10, true
+		}
+		x := jp.MustParseString(d.path)
+		tt.Equal(t, d.all, values.Get(x.MustModify(keyedData(), add)), d.path)
+		tt.Equal(t, d.one, values.Get(x.MustModifyOne(keyedData(), add)), d.path)
+	}
+	// ModifyOne goes on until the modifier changes an element.
+	result := jp.MustParseString("c[?(@ > 11)]").MustModifyOne(keyedData(), func(element any) (any, bool) {
+		return 0, element == 13
+	})
+	tt.Equal(t, []any{11, 12, 0}, values.Get(result))
+	// A nil pointer has no elements.
+	var none *keyed
+	_, err := jp.MustParseString("c[?(@ > 11)]").Modify(map[string]any{"c": none}, func(element any) (any, bool) {
+		return 0, true
+	})
+	tt.Nil(t, err)
+}
+
+// keyedMap is a map that implements jp.Keyed with the keys in no useful order.
+type keyedMap map[string]any
+
+func (m keyedMap) ValueForKey(key string) (value any, has bool) {
+	value, has = m[key]
+	return
+}
+
+func (m keyedMap) SetValueForKey(key string, value any) {
+	m[key] = value
+}
+
+func (m keyedMap) RemoveValueForKey(key string) {
+	delete(m, key)
+}
+
+func (m keyedMap) Keys() []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(keys)))
+	return keys
+}
+
+func TestExprModifyKeyedMapFilter(t *testing.T) {
+	data := keyedMap{"a": 1, "b": 2, "c": 3}
+	x := jp.MustParseString("$[?(@ > 1)]")
+	x.MustModifyOne(data, func(element any) (any, bool) {
+		return 0, true
+	})
+	tt.Equal(t, map[string]any{"a": 1, "b": 0, "c": 3}, map[string]any(data))
+	x.MustModify(data, func(element any) (any, bool) {
+		return nil, true
+	})
+	tt.Equal(t, map[string]any{"a": 1, "b": 0, "c": nil}, map[string]any(data))
+	data = keyedMap{"a": 1, "b": 2, "c": 3}
+	jp.MustParseString("$[?(@ > $.a)]").MustModify(data, func(element any) (any, bool) {
+		return element.(int) + 10, true
+	})
+	tt.Equal(t, map[string]any{"a": 1, "b": 12, "c": 13}, map[string]any(data))
+}
+
+func TestExprRemoveAfterKeyedFilter(t *testing.T) {
+	x := jp.MustParseString("$[?(@.x == 1)].y")
+	data := func() any {
+		return &keyed{ordered: ordered{entries: []*entry{
+			{key: "b", value: map[string]any{"x": 1, "y": 2}},
+			{key: "a", value: map[string]any{"x": 1, "y": 3}},
+			{key: "c", value: map[string]any{"x": 2, "y": 4}},
+		}}}
+	}
+	tt.Equal(t, []any{4}, jp.MustParseString("*.y").Get(x.MustRemove(data())))
+	tt.Equal(t, []any{3, 4}, jp.MustParseString("*.y").Get(x.MustRemoveOne(data())))
+}
+
 func indexedData() any {
 	return &indexed{
 		ordered: ordered{

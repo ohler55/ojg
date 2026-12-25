@@ -723,6 +723,30 @@ done:
 							}
 						}
 					}
+				case Keyed:
+					var keys []string
+					if !isNil(tv) {
+						keys = tv.Keys()
+					}
+					if reflect.TypeOf(tv).Kind() == reflect.Map {
+						// A map has no order of its own, so use the same one as for other maps.
+						sort.Strings(keys)
+					}
+					matches := tf.findMatches(len(keys), func(i int) any {
+						kv, _ := tv.ValueForKey(keys[i])
+						return kv
+					}, data, one)
+					for i, k := range keys {
+						v, _ = tv.ValueForKey(k)
+						if tf.matched(matches, i, v, data) {
+							if nv, changed := modifier(v); changed {
+								tv.SetValueForKey(k, nv)
+								if one && changed {
+									break done
+								}
+							}
+						}
+					}
 				case gen.Array:
 					matches := tf.findMatches(len(tv), func(i int) any { return tv[i] }, data, one)
 					for i, vv := range tv {
