@@ -204,6 +204,35 @@ func (s *Script) matchWithRoot(data, root any) bool {
 	return 0 < len(stack)
 }
 
+// hasRoot returns true if the script refers to the root ($).
+func (s *Script) hasRoot() bool {
+	for _, v := range s.template {
+		if x, ok := v.(Expr); ok && x.hasRoot() {
+			return true
+		}
+	}
+	return false
+}
+
+// hasRoot returns true if the expression or a filter in it refers to the root.
+func (x Expr) hasRoot() bool {
+	for _, f := range x {
+		switch tf := f.(type) {
+		case Root:
+			return true
+		case *Filter:
+			if tf.hasRoot() {
+				return true
+			}
+		case MixedUnion:
+			if Expr(tf).hasRoot() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Eval is primarily used by the Expr parser but is public for testing.
 func (s *Script) Eval(stack, data any) any {
 	ns, _ := s.evalWithRoot(stack, data, nil)

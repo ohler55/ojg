@@ -61,6 +61,28 @@ func (f *Filter) Append(buf []byte, _, _ bool) []byte {
 	return buf
 }
 
+// findMatches checks size elements when $ is root and the filter refers to $,
+// since modifying one of them can change root. It returns nil if that is not
+// so or only one is to be modified. The elements can then be checked in turn.
+func (f *Filter) findMatches(size int, at func(i int) any, root any, one bool) (matches []bool) {
+	if !one && f.hasRoot() {
+		matches = make([]bool, size)
+		for i := range matches {
+			matches[i] = f.matchWithRoot(at(i), root)
+		}
+	}
+	return
+}
+
+// matched returns true if v, the element at i, is in the matches already found
+// or, if matches is nil, matches when $ is root.
+func (f *Filter) matched(matches []bool, i int, v, root any) bool {
+	if matches != nil {
+		return matches[i]
+	}
+	return f.matchWithRoot(v, root)
+}
+
 // remove the elements of value that match when $ is root. The matches are found
 // before any are removed since value can be the root or a part of it.
 func (f *Filter) remove(value, root any) (out any, changed bool) {

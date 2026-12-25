@@ -168,6 +168,82 @@ func TestExprModifyFilterRoot(t *testing.T) {
 	tt.Equal(t, "{a: [1 12 3] x: 2}", string(pw.Encode(result)))
 }
 
+func TestExprModifyFilterRootChanged(t *testing.T) {
+	// The filter refers to an element that is a match itself. Changing it must
+	// not alter which of the others match.
+	add := func(element any) (any, bool) {
+		if n, ok := element.(gen.Int); ok {
+			return n + 10, true
+		}
+		return element.(int) + 10, true
+	}
+	for _, d := range []struct {
+		path string
+		a    func() any
+		one  string
+		all  string
+	}{
+		{path: "$.a[?(@ == $.a[0])]", a: func() any { return []any{2, 3, 2} }, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ <= $.a[0])]", a: func() any { return []any{3, 5, 2} }, one: "[13 5 2]", all: "[13 5 12]"},
+		{path: "$.a[?(@ == $.a[0])]", a: func() any { return []int{2, 3, 2} }, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a[0])]", a: func() any {
+			return &indexed{ordered: ordered{entries: []*entry{{value: 2}, {value: 3}, {value: 2}}}}
+		}, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a[0])]", a: func() any {
+			return gen.Array{gen.Int(2), gen.Int(3), gen.Int(2)}
+		}, one: "[12 3 2]", all: "[12 3 12]"},
+		{path: "$.a[?(@ == $.a.p)]", a: func() any {
+			return map[string]any{"p": 2, "q": 3, "r": 2}
+		}, one: "[12 3 2]", all: "[12 3 12]"},
+	} {
+		x := jp.MustParseString(d.path)
+		values := func(data any) string {
+			a := jp.C("a").First(data)
+			if m, ok := a.(map[string]any); ok {
+				a = []any{m["p"], m["q"], m["r"]}
+			}
+			return string(pw.Encode(jp.W().Get(a)))
+		}
+		data := map[string]any{"a": d.a()}
+		tt.Equal(t, d.one, values(x.MustModifyOne(data, add)), "%T", data["a"])
+
+		data = map[string]any{"a": d.a()}
+		tt.Equal(t, d.all, values(x.MustModify(data, add)), "%T", data["a"])
+	}
+}
+
+func TestExprModifyNestedFilterRootChanged(t *testing.T) {
+	zero := func(element any) (any, bool) { return 0, true }
+	for _, path := range []string{
+		"$[?(@[?(@ == $[0][0])])]",
+		"$[?(@[?(@ == $[0][0]), 5])]",
+	} {
+		data := []any{[]any{2}, []any{3}, []any{2}}
+		tt.Equal(t, "[0 [3] 0]", string(pw.Encode(jp.MustParseString(path).MustModify(data, zero))), path)
+	}
+}
+
+func TestExprModifyFilterShared(t *testing.T) {
+	// The same map is in the array twice and no longer matches once modified.
+	double := func(element any) (any, bool) {
+		m := element.(map[string]any)
+		m["x"] = m["x"].(int) * 2
+		return m, true
+	}
+	shared := map[string]any{"x": 2}
+	jp.MustParseString("$[?(@.x == 2)]").MustModify([]any{shared, shared}, double)
+	tt.Equal(t, 4, shared["x"])
+}
+
+func TestExprRemoveAfterFilterRootChanged(t *testing.T) {
+	x := jp.MustParseString("$[?(@.x == $[0].x)].x")
+	data := []any{map[string]any{"x": 1}, map[string]any{"x": 2}, map[string]any{"x": 1}}
+	tt.Equal(t, "[{} {x: 2} {x: 1}]", string(pw.Encode(x.MustRemoveOne(data))))
+
+	data = []any{map[string]any{"x": 1}, map[string]any{"x": 2}, map[string]any{"x": 1}}
+	tt.Equal(t, "[{} {x: 2} {}]", string(pw.Encode(x.MustRemove(data))))
+}
+
 func keyedData() any {
 	return &keyed{
 		ordered: ordered{
