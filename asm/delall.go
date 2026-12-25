@@ -14,7 +14,7 @@ func init() {
 		Eval: delall,
 		Desc: `Deletes the all matching values in either the root ($) or
 local (@) data. Exactly one argument is required and it must be
-a path. The jp.DelOne() function is used to delete the value.
+a path. The jp.Del() function is used to delete the values.
 The local (@) value is returned.`,
 	})
 }
