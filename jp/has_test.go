@@ -319,6 +319,29 @@ func TestHasIndexedReflect(t *testing.T) {
 	}
 }
 
+func TestHasTerminalWildcardReflect(t *testing.T) {
+	x := jp.MustParseString("[*]")
+	for i, data := range []any{
+		[]int{}, []int{0}, [1]int{}, (*[1]int)(nil),
+		map[string]int{}, &map[string]*int{"x": nil},
+		struct{ hidden int }{}, struct{ Value *int }{},
+	} {
+		tt.Equal(t, 0 < len(x.Get(data)), x.Has(data), i)
+	}
+	// An empty first child must not rule out a match in a sibling.
+	tt.Equal(t, true, jp.MustParseString("[*][*]").Has([]any{[]int{}, []int{1}}))
+}
+
+func BenchmarkHasReflectedWildcard(b *testing.B) {
+	x := jp.MustParseString("[*]")
+	var data any = make([]int, 1024)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		x.Has(data)
+	}
+}
+
 func TestHasDescentReflect(t *testing.T) {
 	type node struct {
 		X    int
