@@ -503,6 +503,9 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 			}
 			start := p.starts[len(p.starts)-1] + 1
 			p.starts = p.starts[:len(p.starts)-1]
+			if _, ok := p.stack[start-1].(TokenFunc); ok {
+				return p.newError(off, "unexpected array close")
+			}
 			size := len(p.stack) - start
 			n := make([]any, size)
 			copy(n, p.stack[start:len(p.stack)])
@@ -714,7 +717,9 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 			}
 			v := tf(p.stack[start:]...)
 			p.stack = p.stack[0 : start-1]
-			_ = p.add(v, off)
+			if err = p.add(v, off); err != nil {
+				return
+			}
 			p.mode = valueMap
 		case charErr:
 			return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
