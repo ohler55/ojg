@@ -298,7 +298,8 @@ func (x Expr) getRoot(data, root any) (results []any) {
 				switch tv := prev.(type) {
 				case map[string]any:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for _, v = range tv {
@@ -322,9 +323,13 @@ func (x Expr) getRoot(data, root any) (results []any) {
 							}
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case []any:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						results = append(results, tv...)
@@ -347,10 +352,14 @@ func (x Expr) getRoot(data, root any) (results []any) {
 							}
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case Keyed:
 					keys := tv.Keys()
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for _, k := range keys {
@@ -376,10 +385,14 @@ func (x Expr) getRoot(data, root any) (results []any) {
 							}
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case Indexed:
 					size := tv.Size()
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for i := 0; i < size; i++ {
@@ -404,9 +417,13 @@ func (x Expr) getRoot(data, root any) (results []any) {
 							}
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case gen.Object:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for _, v = range tv {
@@ -420,9 +437,13 @@ func (x Expr) getRoot(data, root any) (results []any) {
 							stack = append(stack, fi|descentChildFlag)
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case gen.Array:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for _, v = range tv {
@@ -437,9 +458,13 @@ func (x Expr) getRoot(data, root any) (results []any) {
 							stack = append(stack, fi|descentChildFlag)
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				default:
 					got := reflectGetWild(tv)
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for i := len(got) - 1; 0 <= i; i-- {
@@ -463,6 +488,9 @@ func (x Expr) getRoot(data, root any) (results []any) {
 								}
 							}
 						}
+					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
 					}
 				}
 			} else {
@@ -1104,7 +1132,8 @@ func (x Expr) FirstFound(data any) (any, bool) {
 				switch tv := prev.(type) {
 				case map[string]any:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for _, v = range tv {
@@ -1127,9 +1156,13 @@ func (x Expr) FirstFound(data any) (any, bool) {
 							}
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case []any:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						if 0 < len(tv) {
@@ -1153,10 +1186,14 @@ func (x Expr) FirstFound(data any) (any, bool) {
 							}
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case Keyed:
 					keys := tv.Keys()
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						if 0 < len(keys) {
@@ -1179,6 +1216,9 @@ func (x Expr) FirstFound(data any) (any, bool) {
 								}
 							}
 						}
+					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
 					}
 				case Indexed:
 					size := tv.Size()
@@ -1206,7 +1246,8 @@ func (x Expr) FirstFound(data any) (any, bool) {
 					}
 				case gen.Object:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						for _, v = range tv {
@@ -1220,9 +1261,13 @@ func (x Expr) FirstFound(data any) (any, bool) {
 							stack = append(stack, fi|descentChildFlag)
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				case gen.Array:
 					// Put prev back and slide fi.
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						if 0 < len(tv) {
@@ -1237,9 +1282,13 @@ func (x Expr) FirstFound(data any) (any, bool) {
 							stack = append(stack, fi|descentChildFlag)
 						}
 					}
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				default:
 					got := reflectGetWild(tv)
-					stack[len(stack)-1] = prev
+					slot := len(stack) - 1
+					stack[slot] = prev
 					stack = append(stack, di|descentFlag)
 					if int(fi) == len(x)-1 { // last one
 						if 0 < len(got) {
@@ -1265,6 +1314,9 @@ func (x Expr) FirstFound(data any) (any, bool) {
 						}
 					}
 
+					if int(fi) < len(x)-1 {
+						liftPair(stack, slot)
+					}
 				}
 			} else {
 				stack = append(stack, prev)
@@ -1906,4 +1958,17 @@ func reflectGetSlice(data any, f Slice) (va []any) {
 		}
 	}
 	return
+}
+
+// liftPair moves the value and fragment index pair at slot to the top of the
+// stack so the rest of the path is applied to a value before its descendants,
+// which keeps the matches of a descent in document order (RFC 9535 section
+// 2.5.2.2), the order Locate returns their paths in.
+func liftPair(stack []any, slot int) {
+	if slot+2 < len(stack) {
+		v, fi := stack[slot], stack[slot+1]
+		copy(stack[slot:], stack[slot+2:])
+		stack[len(stack)-2] = v
+		stack[len(stack)-1] = fi
+	}
 }

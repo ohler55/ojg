@@ -1162,7 +1162,7 @@ func TestGetDescentReflect(t *testing.T) {
 		B: &B{X: "B", A: &A{X: "BA"}},
 	}
 	path := jp.MustParseString("$..x")
-	tt.Equal(t, "[A BA B]", pretty.SEN(path.Get(c)))
+	tt.Equal(t, "[A B BA]", pretty.SEN(path.Get(c)))
 	tt.Equal(t, "A", pretty.SEN(path.First(c)))
 
 	tt.Equal(t, "{a: {x: BA} x: B}", pretty.SEN(jp.R().D().First(c)))
@@ -1609,7 +1609,7 @@ func TestGetAncestorFilter(t *testing.T) {
 	}
 	x := jp.MustParseString("$..[?(@.x)]")
 	// x := jp.MustParseString("$..[?(@.x exists true)]")
-	tt.Equal(t, "[{x: 1 y: 3} {x: 1 y: 1}]", pretty.SEN(x.Get(data)))
+	tt.Equal(t, "[{x: 1 y: 1} {x: 1 y: 3}]", pretty.SEN(x.Get(data)))
 }
 
 func TestGetReflectedSliceSteps(t *testing.T) {
