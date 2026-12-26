@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 type composer struct {
@@ -15,6 +16,49 @@ type composer struct {
 	full    string
 	rtype   reflect.Type
 	indexes map[string]reflect.StructField
+}
+
+// composerMap is a map of composers by name that can be used by more than one
+// go routine. A Recomposer has a pointer to it so a copy of the Recomposer
+// shares both the map and the lock.
+type composerMap struct {
+	// mu is held while composers are added.
+	mu sync.Mutex
+	// current is a map[string]*composer. A stored map and the composers in it
+	// are never changed, only replaced, so reading does not need the lock.
+	current atomic.Value
+}
+
+func (cm *composerMap) get(name string) *composer {
+	if cm == nil {
+		return nil
+	}
+	m, _ := cm.current.Load().(map[string]*composer)
+
+	return m[name]
+}
+
+// update calls fun with a copy of the map and then makes that copy the
+// current map.
+func (cm *composerMap) update(fun func(m map[string]*composer)) {
+	cm.mu.Lock()
+	defer cm.mu.Unlock()
+
+	old, _ := cm.current.Load().(map[string]*composer)
+	m := make(map[string]*composer, len(old)+2)
+	for k, c := range old {
+		m[k] = c
+	}
+	fun(m)
+	cm.current.Store(m)
+}
+
+// replaceComposer replaces c with rep under the names c is still kept by.
+func replaceComposer(m map[string]*composer, c, rep *composer) {
+	if m[c.short] == c {
+		m[c.short] = rep
+	}
+	m[c.full] = rep
 }
 
 // Keyed by reflect.Type with the indexType() of that type as the value.

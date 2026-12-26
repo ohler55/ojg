@@ -86,7 +86,7 @@ The functions available are:
 
 	  delall: Deletes the all matching values in either the root ($) or
 	          local (@) data. Exactly one argument is required and it must be
-	          a path. The jp.DelOne() function is used to delete the value.
+	          a path. The jp.Del() function is used to delete the values.
 	          The local (@) value is returned.
 
 	     dif: Returns the difference of all arguments. All arguments must be
@@ -194,7 +194,7 @@ The functions available are:
 
 	 reverse: Reverse the items in an array and return a copy of it.
 
-	    root: Forms a path starting with @. The remaining string arguments are
+	    root: Forms a path starting with $. The remaining string arguments are
 	          joined with a '.' and parsed to form a jp.Expr.
 
 	     set: Sets a single value in either the root ($) or local (@) data. Two
@@ -259,8 +259,8 @@ The functions available are:
 
 	    zone: Changes the timezone on a time to the location specified in the
 	          second argument. Raises an error if the first argument does not
-	          evaluate to a time or the location can not be determined.
-	          Location can be either a string or the number of minutes offset
-	          from UTC.
+	          evaluate to a time. Location can be either a string or the number
+	          of seconds offset from UTC. UTC is used if the string is not a
+	          known location.
 */
 package asm
