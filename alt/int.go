@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"math"
 	"strconv"
 	"time"
 
@@ -33,7 +34,7 @@ func Int(v any, defaults ...int64) (i int64) {
 	case int32:
 		i = int64(tv)
 	case uint:
-		i = int64(tv)
+		return Int(uint64(tv), defaults...)
 	case uint8:
 		i = int64(tv)
 	case uint16:
@@ -41,7 +42,11 @@ func Int(v any, defaults ...int64) (i int64) {
 	case uint32:
 		i = int64(tv)
 	case uint64:
-		i = int64(tv)
+		if tv <= math.MaxInt64 {
+			i = int64(tv)
+		} else if 0 < len(defaults) {
+			i = defaults[0]
+		}
 	case float32:
 		i = int64(tv)
 		if float32(i) != tv {
