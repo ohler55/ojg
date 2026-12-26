@@ -166,6 +166,11 @@ func (c *Converter) convert(v any) (any, bool) {
 	case int32:
 		return c.convert(int64(tv))
 	case uint:
+		if math.MaxInt64 < uint64(tv) {
+			// Too large for an int64, so leave the value as is instead
+			// of wrapping around to a negative number.
+			return v, false
+		}
 		return c.convert(int64(tv))
 	case uint8:
 		return c.convert(int64(tv))
@@ -174,8 +179,18 @@ func (c *Converter) convert(v any) (any, bool) {
 	case uint32:
 		return c.convert(int64(tv))
 	case uint64:
+		if math.MaxInt64 < tv {
+			// Too large for an int64, so leave the value as is instead
+			// of wrapping around to a negative number.
+			return v, false
+		}
 		return c.convert(int64(tv))
 	case float32:
+		if math.IsNaN(float64(tv)) || math.IsInf(float64(tv), 0) {
+			// The rounding below would turn a non-finite value into a
+			// large negative number.
+			return c.convert(float64(tv))
+		}
 		// This small rounding makes the conversion from 32 bit to 64 bit
 		// display nicer.
 		f, i := math.Frexp(float64(tv))

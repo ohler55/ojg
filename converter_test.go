@@ -4,6 +4,7 @@ package ojg_test
 
 import (
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -148,4 +149,33 @@ func TestConverterMongo(t *testing.T) {
 	tt.Equal(t, 123.456, v2[3])
 	tt.Equal(t, map[string]any{"$numberDecimal": "123.456", "x": 3}, v2[4])
 	tt.Equal(t, map[string]any{"$numberDecimal": 3}, v2[5])
+}
+
+func TestConverterOutOfRange(t *testing.T) {
+	// An unsigned value above the largest int64 can not be handed to an
+	// Int conversion function, so it is left as is instead of wrapping
+	// around to a negative int64.
+	called := false
+	fun := func(val int64) (any, bool) {
+		called = true
+		return val, true
+	}
+	tt.Equal(t, "uint64 9223372036854775808", fmt.Sprintf("%T %d", ojg.Convert(uint64(math.MaxInt64)+1, fun), ojg.Convert(uint64(math.MaxInt64)+1, fun)))
+	tt.Equal(t, "uint64 18446744073709551615", fmt.Sprintf("%T %d", ojg.Convert(uint64(math.MaxUint64), fun), ojg.Convert(uint64(math.MaxUint64), fun)))
+	tt.Equal(t, false, called)
+
+	val := []any{uint64(math.MaxUint64)}
+	tt.Equal(t, val, ojg.Convert(val, fun))
+	tt.Equal(t, false, called)
+
+	// The largest int64 still converts.
+	tt.Equal(t, "int64 9223372036854775807", fmt.Sprintf("%T %d", ojg.Convert(uint64(math.MaxInt64), fun), ojg.Convert(uint64(math.MaxInt64), fun)))
+	tt.Equal(t, true, called)
+
+	// A non-finite float32 keeps its value as a float64 instead of
+	// becoming a large negative number from the rounding conversion.
+	nan, _ := ojg.Convert(float32(math.NaN())).(float64)
+	tt.Equal(t, true, math.IsNaN(nan))
+	tt.Equal(t, math.Inf(1), ojg.Convert(float32(math.Inf(1))))
+	tt.Equal(t, math.Inf(-1), ojg.Convert(float32(math.Inf(-1))))
 }
