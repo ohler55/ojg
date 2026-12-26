@@ -39,3 +39,9 @@ func TestUnmarshalBytes(t *testing.T) {
 	tt.Nil(t, p.Unmarshal([]byte(`{data:"aGk="}`), &b))
 	tt.Equal(t, "hi", string(b.Data))
 }
+
+func TestUnmarshalIntToString(t *testing.T) {
+	var out struct{ S string }
+	tt.Nil(t, sen.Unmarshal([]byte(`{s:65}`), &out))
+	tt.Equal(t, "A", out.S)
+}

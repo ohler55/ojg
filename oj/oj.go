@@ -145,19 +145,8 @@ func ValidateReader(r io.Reader) error {
 // pointed to by vp.
 func Unmarshal(data []byte, vp any, recomposer ...*alt.Recomposer) (err error) {
 	p := Parser{}
-	p.num.ForceFloat = true
-	var v any
-	if v, err = p.Parse(data); err == nil {
-		if 0 < len(recomposer) {
-			_, err = recomposer[0].Recompose(v, vp)
-		} else {
-			// A string for a []byte is base64, the same as encoding/json.
-			r := alt.DefaultRecomposer
-			r.BytesAs = ojg.BytesAsBase64
-			_, err = r.Recompose(v, vp)
-		}
-	}
-	return
+
+	return p.Unmarshal(data, vp, recomposer...)
 }
 
 // JSON returns a JSON string for the data provided. The data can be a

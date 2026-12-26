@@ -54,8 +54,8 @@ type Parser struct {
 }
 
 // recomposeToJSON builds the argument of an UnmarshalJSON() function.
-// Unmarshal() reads integers as float64 so those are written as integers
-// again. An exponent, as in 1e+06, can not be read into an int.
+// A whole float64, such as an integer read by encoding/json, is written as an
+// integer. An exponent, as in 1e+06, can not be read into an int.
 func recomposeToJSON(v any) (any, error) {
 	wr, _ := writerPool.Get().(*Writer)
 	wr.wholeAsInt = true
@@ -74,19 +74,18 @@ func init() {
 // pointed to by vp.
 func (p *Parser) Unmarshal(data []byte, vp any, recomposer ...*alt.Recomposer) (err error) {
 	var v any
-	orig := p.num.ForceFloat
-	p.num.ForceFloat = true
 	if v, err = p.Parse(data); err == nil {
-		if 0 < len(recomposer) {
-			_, err = recomposer[0].Recompose(v, vp)
-		} else {
-			// A string for a []byte is base64, the same as encoding/json.
-			r := alt.DefaultRecomposer
-			r.BytesAs = ojg.BytesAsBase64
-			_, err = r.Recompose(v, vp)
+		// A string for a []byte is base64, the same as encoding/json.
+		r := alt.DefaultRecomposer
+		r.BytesAs = ojg.BytesAsBase64
+		if 0 < len(recomposer) && recomposer[0] != nil {
+			r = *recomposer[0]
 		}
+		// The same as encoding/json for an any but an integer field gets
+		// all the digits.
+		r.JSONNumbers = true
+		_, err = r.Recompose(v, vp)
 	}
-	p.num.ForceFloat = orig
 	return
 }
 

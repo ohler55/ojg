@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"reflect"
 	"testing"
 	"time"
 
@@ -1663,4 +1664,50 @@ func TestRecomposeNullPointer(t *testing.T) {
 		tt.Nil(t, oj.Unmarshal([]byte(d.src), d.target), d.src)
 		tt.Equal(t, d.src, oj.JSON(d.target, &oj.Options{Sort: true}), d.src)
 	}
+}
+
+func TestRecomposeJSONNumbers(t *testing.T) {
+	type Sum struct{ X any }
+	r := alt.MustNewRecomposer("^", nil)
+	tt.Nil(t, r.RegisterComposer(&Sum{}, func(m map[string]any) (any, error) {
+		return &Sum{X: m["x"]}, nil
+	}))
+	src := map[string]any{"^": "Sum", "x": []any{int64(3), map[string]any{"y": int64(4)}, "z"}}
+	for _, asFloat := range []bool{false, true} {
+		r.JSONNumbers = asFloat
+		var three, four any = int64(3), int64(4)
+		if asFloat {
+			three, four = 3.0, 4.0
+		}
+		expect := []any{three, map[string]any{"y": four}, "z"}
+		tt.Equal(t, true, reflect.DeepEqual(expect, r.MustRecompose(src).(*Sum).X))
+		tt.Equal(t, true, reflect.DeepEqual(expect, r.MustRecompose(src["x"])))
+
+		var out struct {
+			I int64
+			A any
+		}
+		r.MustRecompose(map[string]any{"I": int64(9007199254740993), "A": int64(3)}, &out)
+		tt.Equal(t, int64(9007199254740993), out.I)
+		tt.Equal(t, true, reflect.DeepEqual(three, out.A))
+	}
+	// The source is not changed.
+	tt.Equal(t, true, reflect.DeepEqual(int64(3), src["x"].([]any)[0]))
+}
+
+func TestRecomposeIntToString(t *testing.T) {
+	var out struct{ S string }
+	_, err := alt.Recompose(map[string]any{"S": int64(65)}, &out)
+	tt.Nil(t, err)
+	tt.Equal(t, "A", out.S)
+
+	var list []string
+	_, err = alt.Recompose([]any{int64(65)}, &list)
+	tt.Nil(t, err)
+	tt.Equal(t, "A", list[0])
+
+	r := alt.DefaultRecomposer
+	r.JSONNumbers = true
+	_, err = r.Recompose([]any{int64(65)}, &list)
+	tt.NotNil(t, err)
 }

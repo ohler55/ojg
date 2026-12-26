@@ -287,6 +287,15 @@ func TestUnmarshalerNumber(t *testing.T) {
 	tt.Nil(t, oj.Unmarshal([]byte(`[1.5,1e300]`), &raw))
 	tt.Equal(t, "[1.5,1e+300]", string(raw))
 	tt.Equal(t, "[1e+06]", oj.JSON([]any{1000000.0}))
+
+	// An integer that encoding/json reads as a float64.
+	for _, id := range []int64{1000000, math.MaxInt64} {
+		var a Account
+		_, err := alt.Recompose(map[string]any{"id": float64(id), "score": 1.5}, &a)
+		tt.Nil(t, err)
+		tt.Equal(t, id, a.ID)
+		tt.Equal(t, 1.5, a.Score)
+	}
 }
 
 func TestUnmarshalNull(t *testing.T) {
@@ -467,4 +476,94 @@ func TestUnmarshalQuotedPointer(t *testing.T) {
 	err = oj.Unmarshal(b, &p)
 	tt.Nil(t, err)
 	tt.Equal(t, true, id == *p.ID)
+}
+
+type attrs map[string]any
+
+func (a attrs) SetAttr(attr string, val any) error {
+	a[attr] = val
+	return nil
+}
+
+type attrStruct struct {
+	attrs
+}
+
+func TestUnmarshalLargeInt(t *testing.T) {
+	type Rec struct {
+		I  int64
+		U  uint64
+		P  *int64
+		S  []uint64
+		M  map[string]int64
+		B  *big.Int
+		F  float64
+		F4 float32
+		A  any
+		L  []any
+	}
+	// More digits than fit in a float64.
+	for _, src := range []string{
+		"9007199254740991", "9007199254740993", "132221902503816337", "9223372036854775807",
+	} {
+		b := []byte(fmt.Sprintf(`{"I":-%[1]s,"U":%[1]s,"P":%[1]s,"S":[%[1]s],"M":{"k":%[1]s},"B":%[1]s,`+
+			`"F":%[1]s,"F4":%[1]s,"A":{"x":[%[1]s]},"L":[%[1]s]}`, src))
+		var expect Rec
+		tt.Nil(t, json.Unmarshal(b, &expect), src)
+
+		var p oj.Parser
+		for _, fun := range []func(b []byte, vp any) error{
+			func(b []byte, vp any) error { return oj.Unmarshal(b, vp) },
+			func(b []byte, vp any) error { return oj.Unmarshal(b, vp, &alt.DefaultRecomposer) },
+			func(b []byte, vp any) error { return p.Unmarshal(b, vp) },
+		} {
+			var rec Rec
+			tt.Nil(t, fun(b, &rec), src)
+			tt.Equal(t, true, reflect.DeepEqual(expect, rec), src)
+		}
+	}
+	// A nil recomposer is the same as none.
+	var rec struct{ ID int64 }
+	tt.Nil(t, oj.Unmarshal([]byte(`{"ID":9007199254740993}`), &rec, nil))
+	tt.Equal(t, int64(9007199254740993), rec.ID)
+
+	// An integer is not the code of a character.
+	var str struct{ S string }
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"S":65}`), &str))
+	var list map[string]string
+	tt.NotNil(t, oj.Unmarshal([]byte(`{"S":65}`), &list))
+}
+
+func TestUnmarshalComposeFunc(t *testing.T) {
+	type Point struct{ X float64 }
+	type Any struct{ X float64 }
+	r := alt.MustNewRecomposer("^", nil)
+	tt.Nil(t, r.RegisterComposer(&Point{}, func(m map[string]any) (any, error) {
+		return &Point{X: m["x"].([]any)[0].(map[string]any)["y"].(float64)}, nil
+	}))
+	tt.Nil(t, r.RegisterAnyComposer(&Any{}, func(v any) (any, error) {
+		return &Any{X: v.([]any)[0].(float64)}, nil
+	}))
+	// A compose function still gets a float64 for an integer.
+	var out struct {
+		P  Point
+		A  Any
+		I  int64
+		Up any
+	}
+	tt.Nil(t, oj.Unmarshal([]byte(
+		`{"P":{"x":[{"y":3}]},"A":[4],"I":9007199254740993,"Up":{"^":"Point","x":[{"y":5}]}}`), &out, r))
+	tt.Equal(t, 3.0, out.P.X)
+	tt.Equal(t, 4.0, out.A.X)
+	tt.Equal(t, int64(9007199254740993), out.I)
+	tt.Equal(t, 5.0, out.Up.(*Point).X)
+
+	// The same for an AttrSetter.
+	as := attrStruct{attrs: attrs{}}
+	tt.Nil(t, oj.Unmarshal([]byte(`{"x":3,"y":"z"}`), &as, r))
+	tt.Equal(t, true, reflect.DeepEqual(attrs{"x": 3.0, "y": "z"}, as.attrs))
+
+	// The recomposer that was passed is not changed.
+	after := r.MustRecompose(int64(3))
+	tt.Equal(t, true, reflect.DeepEqual(int64(3), after))
 }
