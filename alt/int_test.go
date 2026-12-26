@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -18,6 +19,9 @@ type intData struct {
 }
 
 func TestInt(t *testing.T) {
+	if uint64(^uint(0)) > math.MaxInt64 {
+		tt.Equal(t, int64(4), alt.Int(^uint(0), 4))
+	}
 	tm := time.Date(2020, time.April, 12, 16, 34, 04, 123456789, time.UTC)
 	for _, d := range []intData{
 		{value: 3, expect: 3},
@@ -30,6 +34,9 @@ func TestInt(t *testing.T) {
 		{value: uint16(3), expect: 3},
 		{value: uint32(3), expect: 3},
 		{value: uint64(3), expect: 3},
+		{value: uint64(math.MaxInt64), expect: math.MaxInt64},
+		{value: uint64(math.MaxInt64) + 1, expect: 0},
+		{value: uint64(math.MaxUint64), expect: 4, defaults: []int64{4, 5}},
 		{value: gen.Int(3), expect: 3},
 
 		{value: nil, expect: 0},
