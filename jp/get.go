@@ -1961,7 +1961,7 @@ func reflectGetSlice(data any, f Slice) (va []any) {
 // stack so the rest of the path is applied to a value before its descendants,
 // which keeps the matches of a descent in document order (RFC 9535 section
 // 2.5.2.2), the order Locate returns their paths in.
-func liftPair[T any](stack []T, slot int) {
+func liftPair(stack []any, slot int) {
 	if slot+2 < len(stack) {
 		v, fi := stack[slot], stack[slot+1]
 		copy(stack[slot:], stack[slot+2:])

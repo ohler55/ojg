@@ -167,7 +167,7 @@ func (x Expr) GetNodes(n gen.Node) (results []gen.Node) {
 						}
 					}
 					if int(fi) < len(x)-1 {
-						liftPair(stack, slot)
+						liftNodePair(stack, slot)
 					}
 				case gen.Array:
 					// Put prev back and slide fi.
@@ -188,7 +188,7 @@ func (x Expr) GetNodes(n gen.Node) (results []gen.Node) {
 						}
 					}
 					if int(fi) < len(x)-1 {
-						liftPair(stack, slot)
+						liftNodePair(stack, slot)
 					}
 				}
 			} else {
@@ -464,7 +464,7 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 						}
 					}
 					if int(fi) < len(x)-1 {
-						liftPair(stack, slot)
+						liftNodePair(stack, slot)
 					}
 				case gen.Array:
 					// Put prev back and slide fi.
@@ -485,7 +485,7 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 						}
 					}
 					if int(fi) < len(x)-1 {
-						liftPair(stack, slot)
+						liftNodePair(stack, slot)
 					}
 				}
 			} else {
@@ -614,4 +614,14 @@ func (x Expr) FirstNode(n gen.Node) (result gen.Node) {
 		}
 	}
 	return nil
+}
+
+// liftNodePair is liftPair for the gen.Node stack of GetNodes and FirstNode.
+func liftNodePair(stack []gen.Node, slot int) {
+	if slot+2 < len(stack) {
+		v, fi := stack[slot], stack[slot+1]
+		copy(stack[slot:], stack[slot+2:])
+		stack[len(stack)-2] = v
+		stack[len(stack)-1] = fi
+	}
 }
