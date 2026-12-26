@@ -34,7 +34,11 @@ func Int(v any, defaults ...int64) (i int64) {
 	case int32:
 		i = int64(tv)
 	case uint:
-		return Int(uint64(tv), defaults...)
+		if uint64(tv) <= math.MaxInt64 {
+			i = int64(tv)
+		} else if 0 < len(defaults) {
+			i = defaults[0]
+		}
 	case uint8:
 		i = int64(tv)
 	case uint16:
