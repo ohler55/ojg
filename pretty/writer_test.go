@@ -579,4 +579,7 @@ func TestWriteNaN(t *testing.T) {
 func TestJSONNumber(t *testing.T) {
 	data := []any{json.Number("10000000000000000000"), map[string]any{"x": json.Number("1e400")}}
 	tt.Equal(t, `[10000000000000000000, {"x": 1e400}]`, pretty.JSON(data, 80.3))
+
+	opt := testColor
+	tt.Equal(t, `s[x010000000000000000000xs,x s{xk"x"xs:x 01e400xs}xs]x`, pretty.JSON(data, &opt))
 }

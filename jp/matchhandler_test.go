@@ -35,7 +35,7 @@ func TestMatchHandlerRoot(t *testing.T) {
 		{target: "$", src: "abc", expect: "$: abc\n"},
 		{target: "$", src: "null", expect: "$: null\n"},
 		{target: "$", src: "true", expect: "$: true\n"},
-		{target: "$", src: "123456789012345678901234567890", expect: "$: \"123456789012345678901234567890\"\n"},
+		{target: "$", src: "123456789012345678901234567890", expect: "$: 123456789012345678901234567890\n"},
 	} {
 		md.runTest(t, i)
 	}
