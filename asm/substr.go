@@ -38,6 +38,9 @@ func substr(root map[string]any, at any, args ...any) any {
 			start = 0
 		}
 	}
+	if int64(len(s)) < start {
+		return ""
+	}
 	var count int64
 	if 2 < len(args) {
 		v = evalArg(root, at, args[2])

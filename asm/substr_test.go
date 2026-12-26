@@ -19,6 +19,9 @@ func TestSubstr(t *testing.T) {
            [set $.asm.d [substr abcdef -3 2]]
            [set $.asm.e [substr abcdef -7 2]]
            [set $.asm.f [substr abcdef 3 4]]
+           [set $.asm.g [substr abcdef 6]]
+           [set $.asm.h [substr abcdef 7]]
+           [set $.asm.i [substr abcdef 7 2]]
          ]`,
 		"{src: []}",
 	)
@@ -32,6 +35,9 @@ func TestSubstr(t *testing.T) {
   d: de
   e: ab
   f: def
+  g: ""
+  h: ""
+  i: ""
 }`, sen.String(root["asm"], &opt))
 }
 
