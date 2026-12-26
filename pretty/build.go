@@ -4,6 +4,7 @@ package pretty
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -51,6 +52,8 @@ func (w *Writer) build(data any) (n *node) {
 		n = w.buildFloat64(td)
 	case gen.Float:
 		n = w.buildFloat64(float64(td))
+	case json.Number:
+		n = w.buildNumberNode(td.String())
 	case string:
 		n = w.buildStringNode(td)
 	case gen.String:
@@ -130,6 +133,18 @@ func (w *Writer) buildBool(v bool) (n *node) {
 func (w *Writer) buildInt(v int64) (n *node) {
 	n = &node{
 		buf:  []byte(strconv.FormatInt(v, 10)),
+		kind: numNode,
+	}
+	n.size = len(n.buf)
+	if w.Color {
+		n.buf = append(append([]byte(w.NumberColor), n.buf...), w.NoColor...)
+	}
+	return
+}
+
+func (w *Writer) buildNumberNode(v string) (n *node) {
+	n = &node{
+		buf:  []byte(v),
 		kind: numNode,
 	}
 	n.size = len(n.buf)
