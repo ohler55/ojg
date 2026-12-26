@@ -110,6 +110,18 @@ func TestEqualTime(t *testing.T) {
 	tt.Equal(t, "{false:false true:true}", sen.String(root["asm"], &sopt))
 }
 
+func TestEqualZeroTime(t *testing.T) {
+	root := testPlan(t,
+		`[
+           [set $.asm.a [eq [time "0001-01-01T00:00:00Z"] null]]
+           [set $.asm.b [eq null [time "0001-01-01T00:00:00Z"]]]
+           [set $.asm.c [eq [time "0001-01-01T00:00:00Z"] [time "0001-01-01T00:00:00Z"]]]
+         ]`,
+		"{src: []}",
+	)
+	tt.Equal(t, "{a:false b:false c:true}", sen.String(root["asm"], &sopt))
+}
+
 func TestEqualIntOthers(t *testing.T) {
 	p := asm.NewPlan([]any{
 		[]any{"set", "$.asm.i", []any{"eq", 1, int8(1), int16(1), int32(1), int64(1)}},
