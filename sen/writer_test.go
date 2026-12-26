@@ -1314,3 +1314,21 @@ func TestMarshalQuotedPointers(t *testing.T) {
 	tt.Equal(t, `{b:"true" f32:"1.5" f64:"2.5" i:"-1" i16:"-3" i32:"-4" i64:"-5" i8:"-2" s:x t:"1970-01-01T00:00:00Z" u:"1" u16:"3" u32:"4" u64:"18446744073709551615" u8:"2"}`, sen.String(&q, &opt))
 	tt.Equal(t, `{b:null f32:null f64:null i:"-1" i16:null i32:null i64:null i8:null u:null u16:null u32:null u8:null}`, sen.String(quotedPtrs{I: &i}, &opt))
 }
+
+type numbers struct {
+	N json.Number `json:"n"`
+	Z json.Number `json:"z"`
+	O json.Number `json:"o,omitempty"`
+	Q json.Number `json:"q,omitempty,string"`
+}
+
+func TestWriteNumberFields(t *testing.T) {
+	opt := ojg.Options{UseTags: true, Sort: true}
+	tt.Equal(t, `{n:12.5 o:-1e5 q:"3" z:0}`, sen.String(&numbers{N: "12.5", O: "-1e5", Q: "3"}, &opt))
+	tt.Equal(t, `{n:12.5 z:0}`, sen.String(numbers{N: "12.5"}, &opt))
+	opt.Indent = 2
+	tt.Equal(t, `{
+  n: 12.5
+  z: 0
+}`, sen.String(&numbers{N: "12.5"}, &opt))
+}
