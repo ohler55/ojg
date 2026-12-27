@@ -140,6 +140,71 @@ func TestRegisterComposerSameShortName(t *testing.T) {
 	tt.Equal(t, "csv", rec.MustRecompose(map[string]any{"^": "encoding/csv/Reader"}))
 }
 
+func TestRecomposeTypedSameShortName(t *testing.T) {
+	rec := alt.MustNewRecomposer("^", nil)
+	tt.Nil(t, rec.RegisterComposer(&csv.Reader{}, func(map[string]any) (any, error) {
+		return &csv.Reader{Comma: ';'}, nil
+	}))
+	tt.Nil(t, rec.RegisterComposer(&strings.Reader{}, func(map[string]any) (any, error) {
+		return strings.NewReader("text"), nil
+	}))
+
+	// A destination selects its own composer even when another Reader was
+	// registered last.
+	var readers []*csv.Reader
+	_, err := rec.Recompose([]any{map[string]any{}}, &readers)
+	tt.Nil(t, err)
+	tt.Equal(t, ';', readers[0].Comma)
+
+	// Without a destination the creation key still selects by name.
+	tt.Equal(t, int64(4), rec.MustRecompose(map[string]any{"^": "Reader"}).(*strings.Reader).Size())
+}
+
+func TestRecomposeAnySameShortName(t *testing.T) {
+	rec := alt.MustNewRecomposer("", nil)
+	tt.Nil(t, rec.RegisterAnyComposer(&strings.Reader{}, func(v any) (any, error) {
+		return strings.NewReader(v.(string)), nil
+	}))
+	tt.Nil(t, rec.RegisterComposer(&csv.Reader{}, nil))
+	var readers map[string]*strings.Reader
+	_, err := rec.Recompose(map[string]any{"key": "text"}, &readers)
+	tt.Nil(t, err)
+	tt.Equal(t, int64(4), readers["key"].Size())
+}
+
+func TestRecomposeLocalTypes(t *testing.T) {
+	rec := alt.MustNewRecomposer("^", nil)
+	type Item struct{ X int }
+	tt.Nil(t, rec.RegisterComposer(Item{}, func(map[string]any) (any, error) {
+		return Item{X: 1}, nil
+	}))
+	{
+		type Item struct{ Y int }
+		tt.Nil(t, rec.RegisterComposer(Item{}, func(map[string]any) (any, error) {
+			return Item{Y: 2}, nil
+		}))
+		var item Item
+		_, err := rec.Recompose(map[string]any{}, &item)
+		tt.Nil(t, err)
+		tt.Equal(t, 2, item.Y)
+	}
+	var item Item
+	_, err := rec.Recompose(map[string]any{}, &item)
+	tt.Nil(t, err)
+	tt.Equal(t, 1, item.X)
+}
+
+func TestRecomposeAnonymousFieldNames(t *testing.T) {
+	type Pair struct {
+		A, B struct{ X int }
+	}
+	rec := alt.MustNewRecomposer("^", map[any]alt.RecomposeFunc{Pair{}: nil})
+	for _, name := range []string{"Pair.A", "Pair.B"} {
+		v := rec.MustRecompose(map[string]any{"^": name, "x": 3})
+		tt.Equal(t, &struct{ X int }{X: 3}, v)
+	}
+}
+
 func TestRecomposeZeroRecomposer(t *testing.T) {
 	rec := alt.Recomposer{}
 	out, err := rec.Recompose(map[string]any{"x": []any{"10.0.0.1"}}, map[string][]net.IP{})
