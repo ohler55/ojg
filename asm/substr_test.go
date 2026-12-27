@@ -3,6 +3,7 @@
 package asm_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/ohler55/ojg/asm"
@@ -80,4 +81,14 @@ func TestSubstrArgType3(t *testing.T) {
 	})
 	err := p.Execute(map[string]any{})
 	tt.NotNil(t, err)
+}
+
+func TestSubstrCountOverflow(t *testing.T) {
+	p := asm.NewPlan([]any{
+		[]any{"set", "$.out", []any{"substr", "abcdef", 2, int64(math.MaxInt64)}},
+	})
+	root := map[string]any{}
+	err := p.Execute(root)
+	tt.Nil(t, err)
+	tt.Equal(t, "cdef", root["out"])
 }
