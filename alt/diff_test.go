@@ -144,6 +144,14 @@ func TestDiffSliceIgnores(t *testing.T) {
 	tt.Equal(t, 0, len(diffs))
 }
 
+func TestDiffSliceLengthIgnores(t *testing.T) {
+	diffs := alt.Diff([]any{1, 2}, []any{1}, alt.Path{1})
+	tt.Equal(t, "[]", pretty.SEN(diffs))
+
+	diffs = alt.Diff([]any{1}, []any{1, 2, 3}, alt.Path{1})
+	tt.Equal(t, "[[2]]", pretty.SEN(diffs))
+}
+
 func TestDiffMap(t *testing.T) {
 	diffs := alt.Diff(
 		map[string]any{"x": 1, "y": 2, "z": map[string]any{"a": 3, "b": 4}},
