@@ -750,6 +750,14 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 // setString preserves the usual Go conversion of integers to characters
 // except for JSON numbers, which must not turn 65 into "A".
 func (r *Recomposer) setString(v any, rv reflect.Value) {
+	if rv.Type() == reflect.TypeOf(json.Number("")) {
+		switch tv := v.(type) {
+		case int64:
+			v = json.Number(strconv.FormatInt(tv, 10))
+		case float64:
+			v = json.Number(strconv.FormatFloat(tv, 'g', -1, 64))
+		}
+	}
 	if _, ok := v.(int64); ok && r.JSONNumbers {
 		panic(fmt.Errorf("can not convert (%T)%v to a %s", v, v, rv.Type()))
 	}
