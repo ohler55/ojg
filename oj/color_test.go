@@ -3,6 +3,7 @@
 package oj_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -258,4 +259,10 @@ func TestColorMustJSON(t *testing.T) {
 		NoColor:     "x",
 	}}
 	tt.Equal(t, "btruex", string(wr.MustJSON(true)))
+}
+
+func TestColorNumber(t *testing.T) {
+	opt := oj.Options{Color: true, SyntaxColor: "s", NumberColor: "0", NoColor: "x"}
+	data := []any{json.Number("12345678901234567890")}
+	tt.Equal(t, "s[x012345678901234567890xs]x", oj.JSON(data, &opt))
 }

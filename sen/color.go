@@ -3,6 +3,7 @@
 package sen
 
 import (
+	"encoding/json"
 	"sort"
 	"strconv"
 	"time"
@@ -67,6 +68,10 @@ func (wr *Writer) colorSEN(data any, depth int) {
 	case time.Time:
 		wr.buf = append(wr.buf, wr.TimeColor...)
 		wr.buf = wr.AppendTime(wr.buf, td, true)
+
+	case json.Number:
+		wr.buf = append(wr.buf, wr.NumberColor...)
+		wr.buf = append(wr.buf, td.String()...)
 
 	case []any:
 		wr.colorArray(td, depth)
