@@ -106,6 +106,50 @@ func TestConfigColors(t *testing.T) {
 	}
 }
 
+func TestConfigFile(t *testing.T) {
+	const input = `{"a":true}`
+	file := filepath.Join(t.TempDir(), "my.sen")
+	if err := os.WriteFile(file, []byte("{sen: true}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []struct {
+		name   string
+		file   string
+		folder string // name of a config file in the current directory
+		home   string
+		args   []string
+		expect string
+	}{
+		{name: "file and home", file: file, home: "{sen: false}", args: []string{input}, expect: "{a:true}\n"},
+		{name: "file and home format", file: file, home: "{sen: true format: {width: 80}}", args: []string{input},
+			expect: "{a:true}\n"},
+		{name: "file and folder sen", file: file, folder: ".oj-config.sen", args: []string{input}, expect: "{a:true}\n"},
+		{name: "file and folder json", file: file, folder: ".oj-config.json", args: []string{input}, expect: "{a:true}\n"},
+		{name: "file and option", file: file, args: []string{"-sen=false", input}, expect: "{\"a\":true}\n"},
+		{name: "home", home: "{sen: true}", args: []string{input}, expect: "{a:true}\n"},
+		{name: "no file", file: "-", home: "{sen: true}", args: []string{input}, expect: "{\"a\":true}\n"},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			reset := func() {
+				confFile, senOut, prettyOn, options, plan, planDef = "", false, false, nil, nil, ""
+			}
+			reset()
+			defer reset()
+			dir := t.TempDir()
+			chdir(t, dir)
+			if 0 < len(d.folder) {
+				if err := os.WriteFile(filepath.Join(dir, d.folder), []byte("{sen: false}"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			confFile = d.file // main parses the options before it calls run
+			if out := runOj(t, d.home, d.args...); out != d.expect {
+				t.Errorf("expected %q, got %q", d.expect, out)
+			}
+		})
+	}
+}
+
 func chdir(t *testing.T, dir string) {
 	wd, err := os.Getwd()
 	if err != nil {
