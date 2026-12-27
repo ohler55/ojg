@@ -1332,3 +1332,12 @@ func TestWriteNumberFields(t *testing.T) {
   z: 0
 }`, sen.String(&numbers{N: "12.5"}, &opt))
 }
+
+func TestBytesFieldBase64(t *testing.T) {
+	type sample struct{ Data []byte }
+	for _, indent := range []int{0, 2} {
+		opts := &ojg.Options{BytesAs: ojg.BytesAsBase64, Indent: indent}
+		out := sen.String(&sample{Data: []byte{1, 2, 255}}, opts)
+		tt.Equal(t, "AQL/", sen.MustParse([]byte(out)).(map[string]any)["data"], out)
+	}
+}
