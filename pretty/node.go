@@ -26,6 +26,7 @@ type node struct {
 type table struct {
 	key     any // string or int
 	size    int
+	kind    byte // arrayNode or mapNode once columns are added
 	columns []*table
 }
 
@@ -41,18 +42,15 @@ func (n *node) subKind() (kind byte) {
 	return
 }
 
+// genTables returns nil if the members can not be aligned.
 func (n *node) genTables(lazy bool) *table {
 	switch n.subKind() {
-	case arrayNode:
+	case arrayNode, mapNode:
 		t := table{}
 		for _, m := range n.members {
-			m.updateArrayTable(&t, lazy)
-		}
-		return &t
-	case mapNode:
-		t := table{}
-		for _, m := range n.members {
-			m.updateMapTable(&t, lazy)
+			if !m.updateTable(&t, lazy) {
+				return nil
+			}
 		}
 		return &t
 	default:
@@ -60,7 +58,28 @@ func (n *node) genTables(lazy bool) *table {
 	}
 }
 
-func (n *node) updateArrayTable(t *table, lazy bool) {
+// updateTable adds the node to the table. It returns false if a column has an
+// array in one row and a map in another since those do not share columns.
+func (n *node) updateTable(t *table, lazy bool) bool {
+	switch n.kind {
+	case arrayNode, mapNode:
+		if t.kind != 0 && t.kind != n.kind {
+			return false
+		}
+		t.kind = n.kind
+		if n.kind == arrayNode {
+			return n.updateArrayTable(t, lazy)
+		}
+		return n.updateMapTable(t, lazy)
+	default:
+		if t.size < n.size {
+			t.size = n.size
+		}
+	}
+	return true
+}
+
+func (n *node) updateArrayTable(t *table, lazy bool) bool {
 	for i, m := range n.members {
 		var col *table
 		for _, s := range t.columns {
@@ -72,15 +91,8 @@ func (n *node) updateArrayTable(t *table, lazy bool) {
 			col = &table{key: i}
 			t.columns = append(t.columns, col)
 		}
-		switch m.kind {
-		case strNode, numNode:
-			if col.size < m.size {
-				col.size = m.size
-			}
-		case arrayNode:
-			m.updateArrayTable(col, lazy)
-		case mapNode:
-			m.updateMapTable(col, lazy)
+		if !m.updateTable(col, lazy) {
+			return false
 		}
 	}
 	sort.Slice(t.columns, func(i, j int) bool {
@@ -97,9 +109,10 @@ func (n *node) updateArrayTable(t *table, lazy bool) {
 	} else {
 		t.size += len(t.columns) * 2
 	}
+	return true
 }
 
-func (n *node) updateMapTable(t *table, lazy bool) {
+func (n *node) updateMapTable(t *table, lazy bool) bool {
 	for _, m := range n.members {
 		k := string(m.key)
 		var col *table
@@ -112,15 +125,8 @@ func (n *node) updateMapTable(t *table, lazy bool) {
 			col = &table{key: k}
 			t.columns = append(t.columns, col)
 		}
-		switch m.kind {
-		case strNode, numNode:
-			if col.size < m.size {
-				col.size = m.size
-			}
-		case arrayNode:
-			m.updateArrayTable(col, lazy)
-		case mapNode:
-			m.updateMapTable(col, lazy)
+		if !m.updateTable(col, lazy) {
+			return false
 		}
 	}
 	sort.Slice(t.columns, func(i, j int) bool {
@@ -138,4 +144,5 @@ func (n *node) updateMapTable(t *table, lazy bool) {
 	} else {
 		t.size += len(t.columns) * 4
 	}
+	return true
 }

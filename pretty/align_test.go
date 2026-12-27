@@ -7,6 +7,7 @@ import (
 
 	"github.com/ohler55/ojg/oj"
 	"github.com/ohler55/ojg/pretty"
+	"github.com/ohler55/ojg/sen"
 	"github.com/ohler55/ojg/tt"
 )
 
@@ -287,6 +288,39 @@ func TestWriteAlignMapMissingLast(t *testing.T) {
 ]`, string(out))
 	_, err = oj.Parse(out)
 	tt.Nil(t, err)
+}
+
+func TestWriteAlignMixedColumn(t *testing.T) {
+	for _, td := range []struct {
+		src    string
+		expect string
+	}{
+		{
+			// a map in one row and an array in the other
+			src: `[{"id":1,"value":{"min":1,"max":5}},{"id":2,"value":[{"min":1,"max":5},{"min":7,"max":9}]}]`,
+			expect: `[
+  {"id":    1, "value": {"max": 5, "min": 1}},
+  {"id":    2, "value": [ {"max": 5, "min": 1}, {"max": 9, "min": 7}]}
+]`,
+		},
+		{
+			src: `[[{"a":1}],[[[1],2]]]`,
+			expect: `[
+  [{"a": 1}],
+  [[[1], 2]]
+]`,
+		},
+	} {
+		w := pretty.Writer{Width: 80, MaxDepth: 4, Align: true}
+		data := oj.MustParseString(td.src)
+		out, err := w.Marshal(data)
+		tt.Nil(t, err, td.src)
+		tt.Equal(t, td.expect, string(out), td.src)
+		tt.Equal(t, data, oj.MustParse(out), td.src)
+
+		w.SEN = true
+		tt.Equal(t, data, sen.MustParse(w.Encode(data)), td.src)
+	}
 }
 
 type simplyPanic int
