@@ -8,6 +8,7 @@ import (
 
 	"github.com/ohler55/ojg/gen"
 	"github.com/ohler55/ojg/jp"
+	"github.com/ohler55/ojg/pretty"
 	"github.com/ohler55/ojg/tt"
 )
 
@@ -530,4 +531,34 @@ func TestExprModifyIndexedDescent(t *testing.T) {
 		return element, true
 	})
 	tt.Equal(t, 16, jp.N(2).N(0).First(result))
+}
+
+func TestExprModifyMapNil(t *testing.T) {
+	type object map[string]any
+	for _, d := range []struct {
+		path string
+		data func() any
+		all  string
+		one  string
+	}{
+		{path: "$[?(@ > 1)]", data: func() any { return map[string]any{"a": 1, "b": 2, "c": 3} },
+			all: "{a: 1 b: null c: null}", one: "{a: 1 b: null c: 3}"},
+		{path: "$[?(@ > $.a)]", data: func() any { return map[string]any{"a": 1, "b": 2, "c": 3} },
+			all: "{a: 1 b: null c: null}", one: "{a: 1 b: null c: 3}"},
+		{path: "$[?(@ > 1)]", data: func() any { return object{"a": 1, "b": 2, "c": 3} },
+			all: "{a: 1 b: null c: null}", one: "{a: 1 b: null c: 3}"},
+		{path: "$[?(@ > 1)]", data: func() any { return gen.Object{"a": gen.Int(1), "b": gen.Int(2), "c": gen.Int(3)} },
+			all: "{a: 1 b: null c: null}", one: "{a: 1 b: null c: 3}"},
+		{path: "$[?(@ > 1)]", data: func() any { return map[string]int{"a": 1, "b": 2, "c": 3} },
+			all: "{a: 1 b: 0 c: 0}", one: "{a: 1 b: 0 c: 3}"},
+		{path: "$[*]", data: func() any { return object{"a": 1, "b": 2} },
+			all: "{a: null b: null}", one: "{a: null b: 2}"},
+		{path: "$[*]", data: func() any { return map[string][]any{"a": {1}, "b": {2}} },
+			all: "{a: null b: null}", one: "{a: null b: [2]}"},
+	} {
+		setNil := func(any) (any, bool) { return nil, true }
+		x := jp.MustParseString(d.path)
+		tt.Equal(t, d.all, pretty.SEN(x.MustModify(d.data(), setNil)), "%s on a %T", d.path, d.data())
+		tt.Equal(t, d.one, pretty.SEN(x.MustModifyOne(d.data(), setNil)), "%s on a %T, one", d.path, d.data())
+	}
 }

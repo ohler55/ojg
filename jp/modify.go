@@ -377,7 +377,7 @@ done:
 						for _, k := range keys {
 							ev := rv.MapIndex(k)
 							if nv, changed := modifier(ev.Interface()); changed {
-								rv.SetMapIndex(k, reflect.ValueOf(nv))
+								reflectSetKey(rv, k, nv)
 								if one && changed {
 									break done
 								}
@@ -788,7 +788,7 @@ done:
 							vv := ev.Interface()
 							if tf.matched(matches, i, vv, data) {
 								if nv, changed := modifier(vv); changed {
-									rv.SetMapIndex(k, reflect.ValueOf(nv))
+									reflectSetKey(rv, k, nv)
 									if one && changed {
 										break done
 									}
@@ -938,4 +938,14 @@ func descentAddValue(stack []any, v any, fi fragIndex) []any {
 		}
 	}
 	return stack
+}
+
+// reflectSetKey sets the value of a key in a map. A nil becomes the zero value
+// of the element type since SetMapIndex deletes the key otherwise.
+func reflectSetKey(rm, key reflect.Value, value any) {
+	rv := reflect.ValueOf(value)
+	if value == nil {
+		rv = reflect.Zero(rm.Type().Elem())
+	}
+	rm.SetMapIndex(key, rv)
 }
