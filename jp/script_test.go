@@ -3,6 +3,7 @@
 package jp_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -274,6 +275,22 @@ func TestScriptNormalizeEval(t *testing.T) {
 		result, _ = s.Eval([]any{}, []any{tc.v}).([]any)
 		tt.Equal(t, 1, len(result), fmt.Sprintf("custom type %T normalize", tc.v))
 	}
+}
+
+func TestScriptBigNumberEval(t *testing.T) {
+	s, err := jp.NewScript("(@ > 5)")
+	tt.Nil(t, err)
+	result, _ := s.Eval([]any{}, []any{
+		json.Number("7"),
+		json.Number("12345678901234567890"),
+		gen.Big("6.000000000000000000001"),
+	}).([]any)
+	tt.Equal(t, 3, len(result))
+
+	s, err = jp.NewScript("(@ == '7')")
+	tt.Nil(t, err)
+	result, _ = s.Eval([]any{}, []any{json.Number("7")}).([]any)
+	tt.Equal(t, 0, len(result))
 }
 
 func TestScriptNonListEval(t *testing.T) {
