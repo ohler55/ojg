@@ -256,3 +256,9 @@ func TestColorMustSen(t *testing.T) {
 	}}
 	tt.Equal(t, "btruex", string(wr.MustSEN(true)))
 }
+
+func TestColorFloatFormat(t *testing.T) {
+	opt := sen.Options{Color: true, NumberColor: "0", NoColor: "x", FloatFormat: "%.2f"}
+	tt.Equal(t, "01.50x", sen.String(1.5, &opt))
+	tt.Equal(t, "02.25x", sen.String(float32(2.25), &opt))
+}

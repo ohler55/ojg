@@ -56,12 +56,9 @@ func (wr *Writer) colorSEN(data any, depth int) {
 		wr.buf = append(wr.buf, wr.NumberColor...)
 		wr.buf = strconv.AppendUint(wr.buf, td, 10)
 
-	case float32:
+	case float32, float64:
 		wr.buf = append(wr.buf, wr.NumberColor...)
-		wr.buf = strconv.AppendFloat(wr.buf, float64(td), 'g', -1, 32)
-	case float64:
-		wr.buf = append(wr.buf, wr.NumberColor...)
-		wr.buf = strconv.AppendFloat(wr.buf, td, 'g', -1, 64)
+		wr.appendSEN(td, 0)
 
 	case string:
 		wr.buf = append(wr.buf, wr.StringColor...)
