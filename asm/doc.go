@@ -11,6 +11,11 @@ function. The plan operates on a data map which is the root during
 evaluation. The source data is in the $.src and the expected assembled output
 should be in $.asm.
 
+Unlike LISP, a list is a function call only when its first element is the name of
+a function. Any other list, such as [1 2 3], [x y], or [], is an array value and
+its elements are not evaluated. Use quote for a list that starts with a function
+name but is meant as a value.
+
 An example of a plan in SEN format is (the first asm is optional):
 
 	[ asm
