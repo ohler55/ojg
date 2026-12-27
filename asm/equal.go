@@ -3,6 +3,7 @@
 package asm
 
 import (
+	"math"
 	"time"
 )
 
@@ -49,12 +50,24 @@ func equalVals(v0, v1 any) (eq bool) {
 			eq = b1 == t0
 		}
 	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		x, _ := asInt(v0)
-		a, ok := asInt(v1)
-		if ok {
-			eq = x == a
-		} else if f, ok2 := asFloat(v1); ok2 {
-			eq = float64(x) == f
+		if u0, big0 := asBigUint(v0); big0 {
+			if u1, big1 := asBigUint(v1); big1 {
+				eq = u0 == u1
+			} else if _, ok := asInt(v1); ok {
+				eq = false
+			} else if f, ok2 := asFloat(v1); ok2 {
+				eq = float64(u0) == f
+			}
+		} else if _, big1 := asBigUint(v1); big1 {
+			eq = false
+		} else {
+			x, _ := asInt(v0)
+			a, ok := asInt(v1)
+			if ok {
+				eq = x == a
+			} else if f, ok2 := asFloat(v1); ok2 {
+				eq = float64(x) == f
+			}
 		}
 	case float32, float64:
 		x, _ := asFloat(v0)
@@ -87,6 +100,20 @@ func equalVals(v0, v1 any) (eq bool) {
 		}
 	}
 	return
+}
+
+func asBigUint(v any) (uint64, bool) {
+	switch tv := v.(type) {
+	case uint:
+		if uint64(tv) > math.MaxInt64 {
+			return uint64(tv), true
+		}
+	case uint64:
+		if tv > math.MaxInt64 {
+			return tv, true
+		}
+	}
+	return 0, false
 }
 
 func asInt(v any) (i int64, ok bool) {

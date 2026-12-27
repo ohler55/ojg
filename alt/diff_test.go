@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -273,4 +274,16 @@ func TestDiffArrayIgnores3(t *testing.T) {
 
 func TestPathString(t *testing.T) {
 	tt.Equal(t, "a[3].b", alt.Path{"a", 3, "b"}.String())
+}
+
+func TestDiffUint64MaxInt64Overflow(t *testing.T) {
+	tt.Equal(t, false, alt.Match(int64(-1), uint64(math.MaxUint64)))
+	tt.Equal(t, false, alt.Match(uint64(math.MaxUint64), int64(-1)))
+	tt.Equal(t, true, alt.Match(uint64(math.MaxUint64), uint64(math.MaxUint64)))
+	tt.Equal(t, false, alt.Match(int64(-1), uint(math.MaxUint)))
+
+	tt.Equal(t, 1, len(alt.Diff(int64(-1), uint64(math.MaxUint64))))
+	tt.Equal(t, 1, len(alt.Diff(uint64(math.MaxUint64), int64(-1))))
+	tt.Equal(t, 0, len(alt.Diff(uint64(math.MaxUint64), uint64(math.MaxUint64))))
+	tt.Equal(t, 1, len(alt.Diff(int64(-1), uint(math.MaxUint))))
 }
