@@ -1129,6 +1129,26 @@ func TestRecomposeReflectNumber(t *testing.T) {
 	tt.Panic(t, func() { _ = r.MustRecompose(src, &pan) })
 }
 
+func TestRecomposeNumericValueIntoJSONNumber(t *testing.T) {
+	r, err := alt.NewRecomposer("type", nil)
+	tt.Nil(t, err, "NewRecomposer")
+	r.JSONNumbers = true
+
+	for _, tc := range []struct {
+		input any
+		want  json.Number
+	}{
+		{int64(math.MaxInt64), "9223372036854775807"},
+		{int64(-7), "-7"},
+		{float64(12.5), "12.5"},
+	} {
+		var result PickANumber
+		_, err := r.Recompose(map[string]any{"asNumber": tc.input}, &result)
+		tt.Nil(t, err, tc.input)
+		tt.Equal(t, tc.want, result.AsNumber, tc.input)
+	}
+}
+
 type Triple [3]int
 
 func TestRecomposeReflectArray(t *testing.T) {
