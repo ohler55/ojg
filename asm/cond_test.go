@@ -33,6 +33,18 @@ func TestCond(t *testing.T) {
 }`, sen.String(root["asm"], &opt))
 }
 
+func TestCondArrayValue(t *testing.T) {
+	root := testPlan(t,
+		`[
+           [set $.asm.a [cond [true [1 2 3]]]]
+           [set $.asm.b [cond [false abc][true [x y]]]]
+           [set $.asm.c [cond [true []]]]
+         ]`,
+		"{src: []}",
+	)
+	tt.Equal(t, `{a:[1 2 3] b:[x y] c:[]}`, sen.String(root["asm"], &sopt))
+}
+
 func TestCondArgType(t *testing.T) {
 	p := asm.NewPlan([]any{
 		[]any{"cond", 1, "x"},
