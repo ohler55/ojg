@@ -4,6 +4,7 @@ package ojg_test
 
 import (
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -148,4 +149,13 @@ func TestConverterMongo(t *testing.T) {
 	tt.Equal(t, 123.456, v2[3])
 	tt.Equal(t, map[string]any{"$numberDecimal": "123.456", "x": 3}, v2[4])
 	tt.Equal(t, map[string]any{"$numberDecimal": 3}, v2[5])
+}
+
+func TestConverterNonFiniteFloat32(t *testing.T) {
+	// A non-finite float32 keeps its value as a float64 instead of
+	// becoming a large negative number from the rounding conversion.
+	nan, _ := ojg.Convert(float32(math.NaN())).(float64)
+	tt.Equal(t, true, math.IsNaN(nan))
+	tt.Equal(t, math.Inf(1), ojg.Convert(float32(math.Inf(1))))
+	tt.Equal(t, math.Inf(-1), ojg.Convert(float32(math.Inf(-1))))
 }

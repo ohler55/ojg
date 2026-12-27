@@ -119,7 +119,7 @@ func MustNewRecomposer(
 		composers:     &composerMap{},
 		NumConvMethod: ojg.DefaultNumConvMethod,
 	}
-	r.composers.update(func(m map[string]*composer) {
+	r.composers.update(func(m composerTable) {
 		for v, fun := range composers {
 			if _, err := addComposer(m, reflect.TypeOf(v), fun, ""); err != nil {
 				panic(err)

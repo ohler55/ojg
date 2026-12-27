@@ -109,6 +109,9 @@ var (
 // the value is a map or slice and not converted itself the provided value
 // will remain the same but will be modified if any of it's members are
 // converted.
+// Unsigned values are converted to int64 before the Int functions are
+// called, so a uint or uint64 value above the largest int64 wraps around
+// to a negative int64 that an Int function can match on.
 func (c *Converter) Convert(v any) any {
 	v, _ = c.convert(v)
 	return v
@@ -176,6 +179,11 @@ func (c *Converter) convert(v any) (any, bool) {
 	case uint64:
 		return c.convert(int64(tv))
 	case float32:
+		if math.IsNaN(float64(tv)) || math.IsInf(float64(tv), 0) {
+			// The rounding below would turn a non-finite value into a
+			// large negative number.
+			return c.convert(float64(tv))
+		}
 		// This small rounding makes the conversion from 32 bit to 64 bit
 		// display nicer.
 		f, i := math.Frexp(float64(tv))
@@ -188,6 +196,9 @@ func (c *Converter) convert(v any) (any, bool) {
 // Convert a value according to the conversion functions provided. If the
 // value is a map or slice and not converted itself the provided value will
 // remain the same but will be modified if any of it's members are converted.
+// Unsigned values are converted to int64 before the Int functions are
+// called, so a uint or uint64 value above the largest int64 wraps around
+// to a negative int64 that an Int function can match on.
 func Convert(v any, funcs ...any) any {
 	c := Converter{}
 	for _, fun := range funcs {

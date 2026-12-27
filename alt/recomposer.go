@@ -80,7 +80,7 @@ func (r *Recomposer) RegisterAnyComposer(val any, fun RecomposeAnyFunc) error {
 // composer which returns []byte.
 func (r *Recomposer) RegisterUnmarshalerComposer(fun RecomposeAnyFunc) {
 	name := "json.Unmarshaler"
-	r.composers.update(func(m map[string]*composer) {
+	r.composers.update(func(m composerTable) {
 		m[name] = &composer{
 			any:   fun,
 			short: name,
@@ -90,14 +90,14 @@ func (r *Recomposer) RegisterUnmarshalerComposer(fun RecomposeAnyFunc) {
 }
 
 func (r *Recomposer) registerComposer(rt reflect.Type, fun RecomposeFunc, typeName string) (c *composer, err error) {
-	r.composers.update(func(m map[string]*composer) {
+	r.composers.update(func(m composerTable) {
 		c, err = addComposer(m, rt, fun, typeName)
 	})
 	return
 }
 
 func (r *Recomposer) registerAnyComposer(rt reflect.Type, fun RecomposeAnyFunc) (err error) {
-	r.composers.update(func(m map[string]*composer) {
+	r.composers.update(func(m composerTable) {
 		err = addAnyComposer(m, rt, fun)
 	})
 	return
@@ -105,7 +105,7 @@ func (r *Recomposer) registerAnyComposer(rt reflect.Type, fun RecomposeAnyFunc) 
 
 // addComposer adds a composer for rt and for the types of the fields of rt to
 // m.
-func addComposer(m map[string]*composer, rt reflect.Type, fun RecomposeFunc, typeName string) (*composer, error) {
+func addComposer(m composerTable, rt reflect.Type, fun RecomposeFunc, typeName string) (*composer, error) {
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
@@ -119,8 +119,10 @@ func addComposer(m map[string]*composer, rt reflect.Type, fun RecomposeFunc, typ
 	if rt.Kind() != reflect.Struct {
 		return nil, fmt.Errorf("only structs can be recomposed. %s is not a struct type", rt)
 	}
-	c := m[full]
-	if c == nil {
+	c := m[rt]
+	// Identical anonymous structs can be registered under different field
+	// paths. Keep each path available as a creation key.
+	if c == nil || c.full != full {
 		c = &composer{
 			fun:   fun,
 			short: name,
@@ -128,6 +130,9 @@ func addComposer(m map[string]*composer, rt reflect.Type, fun RecomposeFunc, typ
 			rtype: rt,
 		}
 		c.indexes = indexType(c.rtype)
+		if m[rt] == nil || name == "" {
+			m[rt] = c
+		}
 		m[c.short] = c
 		m[c.full] = c
 	} else {
@@ -171,7 +176,7 @@ func addComposer(m map[string]*composer, rt reflect.Type, fun RecomposeFunc, typ
 }
 
 // addAnyComposer adds a composer for rt to m.
-func addAnyComposer(m map[string]*composer, rt reflect.Type, fun RecomposeAnyFunc) error {
+func addAnyComposer(m composerTable, rt reflect.Type, fun RecomposeAnyFunc) error {
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
@@ -179,8 +184,8 @@ func addAnyComposer(m map[string]*composer, rt reflect.Type, fun RecomposeAnyFun
 	if rt.Kind() != reflect.Struct {
 		return fmt.Errorf("only structs can be recomposed. %s is not a struct type", rt)
 	}
-	c := m[full]
-	if c == nil {
+	c := m[rt]
+	if c == nil || c.full != full {
 		c = &composer{
 			any:   fun,
 			short: rt.Name(),
@@ -188,6 +193,7 @@ func addAnyComposer(m map[string]*composer, rt reflect.Type, fun RecomposeAnyFun
 			rtype: rt,
 		}
 		c.indexes = indexType(c.rtype)
+		m[rt] = c
 		m[c.short] = c
 		m[c.full] = c
 	} else {
@@ -424,14 +430,13 @@ func (r *Recomposer) unmarshal(v, target any) bool {
 }
 
 // hasComposer returns true if a function was registered to compose the type
-// or the type a pointer points to. The type is checked since composers are
-// kept by name and some other type could have the same name.
+// or the type a pointer points to.
 func (r *Recomposer) hasComposer(rt reflect.Type) bool {
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
-	c := r.composers.get(rt.Name())
-	return c != nil && c.rtype == rt && (c.fun != nil || c.any != nil)
+	c := r.composers.get(rt)
+	return c != nil && (c.fun != nil || c.any != nil)
 }
 
 // canUnmarshal returns true if the elements of a slice, array, or map with
@@ -637,11 +642,9 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	case reflect.Struct:
 		vm, ok := (v).(map[string]any)
 		rt := rv.Type()
-		if len(typeName) == 0 || 0 < len(rt.Name()) {
-			typeName = rt.Name()
-		}
+		c := r.composers.get(rt)
 		if !ok {
-			if c := r.composers.get(rt.Name()); c != nil && c.any != nil {
+			if c != nil && c.any != nil {
 				if val, err := c.any(r.funcArg(v)); err == nil {
 					if val == nil {
 						break
@@ -678,13 +681,17 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			}
 			return
 		}
-		c := r.composers.get(typeName)
 		if c == nil {
-			// Some other go routine might have registered a composer by now
-			// so what is returned is handled the same as one found above.
-			c, _ = r.registerComposer(rt, nil, typeName)
+			if name := rt.Name(); name != "" {
+				typeName = name
+			}
+			if r.composers.get(typeName) == nil {
+				c, _ = r.registerComposer(rt, nil, typeName)
+			}
+		} else if c.short != "" {
+			typeName = c.short
 		}
-		if c.fun != nil {
+		if c != nil && c.fun != nil {
 			if val, err := c.fun(r.funcMapArg(vm)); err == nil {
 				vv := reflect.ValueOf(val)
 				if vv.Type().Kind() == reflect.Pointer {
@@ -696,11 +703,12 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			}
 			break
 		}
-		im := c.indexes
-		if c.rtype != rt {
-			// Another type with the same name, for example a type
-			// declared in some other function.
+		var im map[string]reflect.StructField
+		if c == nil {
+			// Don't replace a different type registered under the same name.
 			im = typeIndexes(rt)
+		} else {
+			im = c.indexes
 		}
 		for k := range im {
 			sf := im[k]
