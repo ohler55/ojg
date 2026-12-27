@@ -567,3 +567,18 @@ func TestUnmarshalComposeFunc(t *testing.T) {
 	after := r.MustRecompose(int64(3))
 	tt.Equal(t, true, reflect.DeepEqual(int64(3), after))
 }
+
+func TestUnmarshalNumberIntoJSONNumber(t *testing.T) {
+	type Sample struct{ Y json.Number }
+
+	for input, expected := range map[string]json.Number{
+		`{"y":5}`:    "5",
+		`{"y":-7}`:   "-7",
+		`{"y":12.5}`: "12.5",
+		`{"y":"8"}`:  "8",
+	} {
+		var sample Sample
+		tt.Nil(t, oj.Unmarshal([]byte(input), &sample), input)
+		tt.Equal(t, expected, sample.Y, input)
+	}
+}
