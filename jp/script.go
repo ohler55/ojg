@@ -962,7 +962,11 @@ func evalStack(sstack []any, last *scriptRegexp) []any {
 				sstack[i] = int64(utf8.RuneCountInString(tl))
 			case []any:
 				sstack[i] = int64(len(tl))
+			case gen.Array:
+				sstack[i] = int64(len(tl))
 			case map[string]any:
+				sstack[i] = int64(len(tl))
+			case gen.Object:
 				sstack[i] = int64(len(tl))
 			}
 		case count.code:
