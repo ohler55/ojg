@@ -3,6 +3,7 @@
 package oj
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -68,6 +69,10 @@ func (wr *Writer) colorJSON(data any, depth int) {
 	case time.Time:
 		wr.buf = append(wr.buf, wr.TimeColor...)
 		wr.buf = wr.AppendTime(wr.buf, td, false)
+
+	case json.Number:
+		wr.buf = append(wr.buf, wr.NumberColor...)
+		wr.buf = append(wr.buf, td.String()...)
 
 	case []any:
 		wr.colorArray(td, depth)
