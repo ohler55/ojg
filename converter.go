@@ -118,6 +118,7 @@ func (c *Converter) Convert(v any) any {
 }
 
 func (c *Converter) convert(v any) (any, bool) {
+retry:
 	switch tv := v.(type) {
 	case int64:
 		for _, fun := range c.Int {
@@ -161,34 +162,45 @@ func (c *Converter) convert(v any) (any, bool) {
 		}
 
 	case int:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case int8:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case int16:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case int32:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case uint:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case uint8:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case uint16:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case uint32:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case uint64:
-		return c.convert(int64(tv))
+		v = int64(tv)
+		goto retry
 	case float32:
 		if math.IsNaN(float64(tv)) || math.IsInf(float64(tv), 0) {
 			// The rounding below would turn a non-finite value into a
 			// large negative number.
-			return c.convert(float64(tv))
+			v = float64(tv)
+			goto retry
 		}
 		// This small rounding makes the conversion from 32 bit to 64 bit
 		// display nicer.
 		f, i := math.Frexp(float64(tv))
 		f = float64(int64(f*fracMax)) / fracMax
-		return c.convert(math.Ldexp(f, i))
+		v = math.Ldexp(f, i)
+		goto retry
 	}
 	return v, false
 }
