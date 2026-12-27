@@ -5,7 +5,10 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/ohler55/ojg"
 )
 
 func TestAssemble(t *testing.T) {
@@ -21,14 +24,7 @@ func TestAssemble(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "@at.sen"), []byte(pdef), 0600); err != nil {
 		t.Fatal(err)
 	}
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chdir(wd) }()
+	chdir(t, dir)
 	for _, d := range []struct {
 		name   string
 		conf   string
@@ -45,35 +41,115 @@ func TestAssemble(t *testing.T) {
 		{name: "file named @", args: []string{"-a", "@at.sen", input}, expect: "[1,2]\n"},
 	} {
 		t.Run(d.name, func(t *testing.T) {
-			home := t.TempDir()
-			t.Setenv("HOME", home)
-			if err := os.WriteFile(filepath.Join(home, ".oj-config.sen"), []byte(d.conf), 0600); err != nil {
-				t.Fatal(err)
-			}
-			out, err := os.Create(filepath.Join(home, "out"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			args, stdout := os.Args, os.Stdout
-			defer func() {
-				os.Args, os.Stdout = args, stdout
-				_ = out.Close()
-			}()
-			os.Args = append([]string{"oj", "-i", "0"}, d.args...)
-			os.Stdout = out
 			senOut, showRoot, planDef = false, false, ""
 			plan, options, root = nil, nil, map[string]any{}
 
-			if err = run(); err != nil {
-				t.Fatal(err)
-			}
-			b, err := os.ReadFile(out.Name())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(b) != d.expect {
-				t.Errorf("expected %q, got %q", d.expect, b)
+			if out := runOj(t, d.conf, d.args...); out != d.expect {
+				t.Errorf("expected %q, got %q", d.expect, out)
 			}
 		})
 	}
+}
+
+func TestConfigColors(t *testing.T) {
+	const (
+		all = `{
+  conv: rfc3339
+  html: {syntax:"<s>" key:"<k>" null:"<n>" bool:"<b>" number:"<i>" string:"<q>" time:"<t>" no-color:"</>"}
+}`
+		allInput = `[{"a":null},true,1,"x","2026-12-25T00:00:00Z"]`
+		allJSON  = `<s>[</><s>{</><k>"a"</><s>:</><n>null</><s>}</><s>,</><b>true</><s>,</><i>1</><s>,</>` +
+			`<q>"x"</><s>,</><t>"2026-12-25T00:00:00Z"</><s>]</>` + "\n"
+		input = `{"a":true}`
+		docs  = `<span>{</span><span style="color:#44f">a</span><span>:</span> <span style="color:#a40">true</span><span>}</span>` + "\n"
+	)
+	// The config of -help-config and the sample file must be readable.
+	_, help, _ := strings.Cut(capture(t, displayConf), "comments) is:\n")
+	sample, err := os.ReadFile("oj-config.sen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chdir(t, t.TempDir())
+	dopt, bopt, hopt := ojg.DefaultOptions, ojg.BrightOptions, ojg.HTMLOptions
+	for _, d := range []struct {
+		name   string
+		conf   string
+		args   []string
+		expect string
+	}{
+		{name: "html json", conf: all, args: []string{"-html", "-c", allInput}, expect: allJSON},
+		{name: "html json bright", conf: all, args: []string{"-html", "-b", allInput}, expect: allJSON},
+		{name: "html sen", conf: all, args: []string{"-html", "-sen", allInput},
+			expect: `<s>[</><s>{</><k>a</><s>:</><n>null</><s>}</> <b>true</> <i>1</> <q>x</> <t>"2026-12-25T00:00:00Z"</><s>]</>` + "\n"},
+		{name: "html null", conf: "{html: {key: null}}", args: []string{"-html", "-c", input},
+			expect: `<span>{</span><span style="color:#44f">"a"</span><span>:</span><span style="color:#a40">true</span><span>}</span>` + "\n"},
+		{name: "color", conf: "{color: true colors: {key: red}}", args: []string{input},
+			expect: "\x1b[m{\x1b[31m\"a\"\x1b[m:\x1b[33mtrue\x1b[m}\n"},
+		{name: "bright", conf: "{bright: true colors: {key: red}}", args: []string{input},
+			expect: "\x1b[m{\x1b[31m\"a\"\x1b[m:\x1b[93mtrue\x1b[m}\n"},
+		{name: "help", conf: help, args: []string{"-html", input}, expect: docs},
+		{name: "sample", conf: string(sample), args: []string{"-html", input}, expect: docs},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			reset := func() {
+				ojg.DefaultOptions, ojg.BrightOptions, ojg.HTMLOptions = dopt, bopt, hopt
+				bright, color, html, lazy, senOut, prettyOn = false, false, false, false, false, false
+				prettyOpt, convName, planDef = "", "", ""
+				conv, options, plan = nil, nil, nil
+			}
+			reset()
+			defer reset()
+			if out := runOj(t, d.conf, d.args...); out != d.expect {
+				t.Errorf("expected %q, got %q", d.expect, out)
+			}
+		})
+	}
+}
+
+func chdir(t *testing.T, dir string) {
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(wd) })
+}
+
+// runOj calls run with conf as the config file and returns the output.
+func runOj(t *testing.T, conf string, args ...string) string {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.WriteFile(filepath.Join(home, ".oj-config.sen"), []byte(conf), 0600); err != nil {
+		t.Fatal(err)
+	}
+	osArgs := os.Args
+	defer func() { os.Args = osArgs }()
+	os.Args = append([]string{"oj", "-i", "0"}, args...)
+	return capture(t, func() {
+		if err := run(); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// capture returns what f writes to stdout.
+func capture(t *testing.T, f func()) string {
+	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	defer func() {
+		os.Stdout = stdout
+		_ = out.Close()
+	}()
+	os.Stdout = out
+	f()
+	b, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

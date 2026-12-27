@@ -498,7 +498,7 @@ func writeJSON(v any) {
 	if options == nil {
 		o := ojg.Options{}
 		if bright {
-			o = oj.BrightOptions
+			o = ojg.BrightOptions
 			o.Color = true
 			o.Sort = sortKeys
 		} else if color || sortKeys || tab {
@@ -512,7 +512,7 @@ func writeJSON(v any) {
 		o.Sort = sortKeys
 		if html {
 			o.HTMLUnsafe = false
-			if color {
+			if color || bright {
 				o.SyntaxColor = ojg.HTMLOptions.SyntaxColor
 				o.KeyColor = ojg.HTMLOptions.KeyColor
 				o.NullColor = ojg.HTMLOptions.NullColor
@@ -724,13 +724,14 @@ func applyConf(conf any) {
 	setOptionsColor(conf, "time", setTimeColor)
 	setOptionsColor(conf, "syntax", setSyntaxColor)
 
-	setHTMLColor(conf, "bool", &sen.HTMLOptions.BoolColor)
-	setHTMLColor(conf, "key", &sen.HTMLOptions.KeyColor)
-	setHTMLColor(conf, "no-color", &sen.HTMLOptions.NoColor)
-	setHTMLColor(conf, "null", &sen.HTMLOptions.NullColor)
-	setHTMLColor(conf, "number", &sen.HTMLOptions.NumberColor)
-	setHTMLColor(conf, "string", &sen.HTMLOptions.StringColor)
-	setHTMLColor(conf, "syntax", &sen.HTMLOptions.SyntaxColor)
+	setHTMLColor(conf, "bool", &ojg.HTMLOptions.BoolColor)
+	setHTMLColor(conf, "key", &ojg.HTMLOptions.KeyColor)
+	setHTMLColor(conf, "no-color", &ojg.HTMLOptions.NoColor)
+	setHTMLColor(conf, "null", &ojg.HTMLOptions.NullColor)
+	setHTMLColor(conf, "number", &ojg.HTMLOptions.NumberColor)
+	setHTMLColor(conf, "string", &ojg.HTMLOptions.StringColor)
+	setHTMLColor(conf, "time", &ojg.HTMLOptions.TimeColor)
+	setHTMLColor(conf, "syntax", &ojg.HTMLOptions.SyntaxColor)
 }
 
 func setOptionsColor(conf any, key string, fun func(color string)) {
@@ -780,8 +781,8 @@ func setSyntaxColor(color string) {
 }
 
 func setHTMLColor(conf any, key string, sp *string) {
-	for _, v := range jp.C("colors").C(key).Get(conf) {
-		*sp = pickColor(alt.String(v))
+	if s, ok := jp.C("html").C(key).First(conf).(string); ok {
+		*sp = s
 	}
 }
 
@@ -980,13 +981,13 @@ The file format (SEN with comments) is:
   }
   // Either the pretty element can be used or the individual width, depth, and
   // align options can be specified separately.
-  format: {indent: 2 tab: false pretty: 80.3.false}
+  format: {indent: 2 tab: false pretty: "80.3.false"}
   // format: {indent: 2 tab: false width: 80 depth: 3 align: false}
   html: {
     syntax: "<span>"
     key: '<span style="color:#44f">'
     null: '<span style="color:red">'
-    bool: '<span style="color:#a40">"
+    bool: '<span style="color:#a40">'
     number: '<span style="color:#04a">'
     string: '<span style="color:green">'
     time: '<span style="color:#f0f">'
