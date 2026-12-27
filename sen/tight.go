@@ -243,7 +243,7 @@ func (wr *Writer) tightStruct(rv reflect.Value, si *sinfo) {
 }
 
 func (wr *Writer) tightSlice(rv reflect.Value, si *sinfo) {
-	if rv.Kind() == reflect.Slice && rv.Type().Elem() == reflect.TypeOf(byte(0)) {
+	if wr.BytesAs == ojg.BytesAsBase64 && rv.Kind() == reflect.Slice && rv.Type().Elem() == reflect.TypeOf(byte(0)) {
 		wr.appendSEN(rv.Bytes(), 0)
 		return
 	}
