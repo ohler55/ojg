@@ -48,6 +48,12 @@ type Recomposer struct {
 	// zero value, takes the bytes of the string as is, the reverse of the
 	// Decompose default.
 	BytesAs int
+
+	// JSONNumbers applies oj.Unmarshal's rules to int64 values from the
+	// JSON parser. They stay exact for integer targets and UnmarshalJSON,
+	// become float64 for any, compose functions and AttrSetter, and are
+	// rejected for string targets. NumConvMethod still handles json.Number.
+	JSONNumbers bool
 }
 
 var (
@@ -240,9 +246,45 @@ func (r *Recomposer) MustRecompose(v any, tv ...any) (out any) {
 	return
 }
 
+// funcArg returns v as it is given to a compose function or an AttrSetter.
+// Lists and maps are copied before the integers in them are changed.
+func (r *Recomposer) funcArg(v any) any {
+	if !r.JSONNumbers {
+		return v
+	}
+	switch tv := v.(type) {
+	case int64:
+		return float64(tv)
+	case []any:
+		a := make([]any, len(tv))
+		for i, m := range tv {
+			a[i] = r.funcArg(m)
+		}
+		return a
+	case map[string]any:
+		return r.funcMapArg(tv)
+	}
+	return v
+}
+
+func (r *Recomposer) funcMapArg(m map[string]any) map[string]any {
+	if !r.JSONNumbers {
+		return m
+	}
+	o := make(map[string]any, len(m))
+	for k, v := range m {
+		o[k] = r.funcArg(v)
+	}
+	return o
+}
+
 func (r *Recomposer) recompAny(v any) any {
 	switch tv := v.(type) {
-	case nil, bool, int64, float64, string, time.Time:
+	case nil, bool, float64, string, time.Time:
+	case int64:
+		if r.JSONNumbers {
+			v = float64(tv)
+		}
 	case int:
 		v = int64(tv)
 	case int8:
@@ -278,7 +320,7 @@ func (r *Recomposer) recompAny(v any) any {
 			tn, _ := cv.(string)
 			if c := r.composers.get(tn); c != nil {
 				if c.fun != nil {
-					val, err := c.fun(tv)
+					val, err := c.fun(r.funcMapArg(tv))
 					if err != nil {
 						panic(err)
 					}
@@ -320,7 +362,7 @@ func (r *Recomposer) recompAny(v any) any {
 			if c := r.composers.get(tn); c != nil {
 				simple, _ := tv.Simplify().(map[string]any)
 				if c.fun != nil {
-					val, err := c.fun(simple)
+					val, err := c.fun(r.funcMapArg(simple))
 					if err != nil {
 						panic(err)
 					}
@@ -603,7 +645,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		c := r.composers.get(rt)
 		if !ok {
 			if c != nil && c.any != nil {
-				if val, err := c.any(v); err == nil {
+				if val, err := c.any(r.funcArg(v)); err == nil {
 					if val == nil {
 						break
 					}
@@ -633,7 +675,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 				if r.CreateKey == k {
 					continue
 				}
-				if err := as.SetAttr(k, m); err != nil {
+				if err := as.SetAttr(k, r.funcArg(m)); err != nil {
 					panic(err)
 				}
 			}
@@ -650,7 +692,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 			typeName = c.short
 		}
 		if c != nil && c.fun != nil {
-			if val, err := c.fun(vm); err == nil {
+			if val, err := c.fun(r.funcMapArg(vm)); err == nil {
 				vv := reflect.ValueOf(val)
 				if vv.Type().Kind() == reflect.Pointer {
 					vv = vv.Elem()
@@ -698,11 +740,20 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		reflect.Float32, reflect.Float64:
 		convertNumeric(v, rv)
 	case reflect.String:
-		rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
+		r.setString(v, rv)
 
 	default:
 		panic(fmt.Errorf("can not convert (%T)%v to a %s", v, v, rv.Type()))
 	}
+}
+
+// setString preserves the usual Go conversion of integers to characters
+// except for JSON numbers, which must not turn 65 into "A".
+func (r *Recomposer) setString(v any, rv reflect.Value) {
+	if _, ok := v.(int64); ok && r.JSONNumbers {
+		panic(fmt.Errorf("can not convert (%T)%v to a %s", v, v, rv.Type()))
+	}
+	rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
 }
 
 // convertNumeric sets rv from a numeric value, panicking (recovered by the
@@ -784,11 +835,9 @@ func convertNumeric(v any, rv reflect.Value) {
 	}
 	vv := reflect.ValueOf(v)
 	if rv.CanInt() && rv.Type().Bits() == 64 && vv.CanFloat() && vv.Float() == 1<<63 {
-		// oj.Unmarshal reads integers as float64, so MaxInt64 (and
-		// the top values below it) arrive rounded to exactly 1<<63.
-		// Integers above MaxInt64 arrive as json.Number and are
-		// handled above, so this float can be taken as MaxInt64,
-		// as encoding/json does.
+		// MaxInt64 (and the top values below it) are rounded to
+		// exactly 1<<63 when an integer was read as a float64, as
+		// encoding/json does for an any. Take it as MaxInt64.
 		rv.SetInt(math.MaxInt64)
 		return
 	}
@@ -844,7 +893,7 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 			convertNumeric(v, rv)
 		}
 	case reflect.String:
-		rv.Set(reflect.ValueOf(v).Convert(rv.Type()))
+		r.setString(v, rv)
 	case reflect.Interface:
 		rv.Set(r.recompInterface(v, rv.Type()))
 	case reflect.Pointer:
