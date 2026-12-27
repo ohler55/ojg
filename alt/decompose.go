@@ -193,6 +193,9 @@ func reflectValue(rv reflect.Value, val any, opt *Options) (v any) {
 	case reflect.Pointer:
 		elem := rv.Elem()
 		if elem.IsValid() && elem.CanInterface() {
+			if t, ok := elem.Interface().(time.Time); ok {
+				return opt.DecomposeTime(t)
+			}
 			v = reflectValue(elem, elem.Interface(), opt)
 		} else {
 			v = nil
