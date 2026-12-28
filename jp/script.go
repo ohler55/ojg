@@ -3,6 +3,7 @@
 package jp
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -478,6 +479,10 @@ Start:
 		v = int64(tv)
 	case gen.Float:
 		v = float64(tv)
+	case json.Number:
+		v = normalizeNumber(string(tv))
+	case gen.Big:
+		v = normalizeNumber(string(tv))
 	default:
 		switch rv := reflect.ValueOf(v); rv.Kind() {
 		// recursively handle pointers
@@ -519,6 +524,19 @@ Start:
 		}
 	}
 	return v
+}
+
+// normalizeNumber converts the text of a json.Number or gen.Big to an int64,
+// or to a float64 when it does not fit, so that filters compare it as a
+// number. Text that neither can hold is left as a string.
+func normalizeNumber(s string) any {
+	if i, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return i
+	}
+	if f, err := strconv.ParseFloat(s, 64); err == nil {
+		return f
+	}
+	return s
 }
 
 func expandStack(stack []any, mi int) []any {
