@@ -276,6 +276,9 @@ func (wr *Writer) appendSEN(data any, depth int) {
 		wr.buf = wr.appendString(wr.buf, string(out), !wr.HTMLUnsafe)
 
 	case json.Number:
+		if len(td) == 0 {
+			td = "0" // the same as encoding/json
+		}
 		wr.buf = append(wr.buf, td.String()...)
 
 	default:

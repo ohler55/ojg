@@ -583,3 +583,8 @@ func TestJSONNumber(t *testing.T) {
 	opt := testColor
 	tt.Equal(t, `s[x010000000000000000000xs,x s{xk"x"xs:x 01e400xs}xs]x`, pretty.JSON(data, &opt))
 }
+
+func TestJSONEmptyNumber(t *testing.T) {
+	data := []any{json.Number(""), map[string]any{"x": json.Number("")}}
+	tt.Equal(t, `[0, {"x": 0}]`, pretty.JSON(data, 80.3))
+}

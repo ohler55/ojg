@@ -53,6 +53,9 @@ func (w *Writer) build(data any) (n *node) {
 	case gen.Float:
 		n = w.buildFloat64(float64(td))
 	case json.Number:
+		if len(td) == 0 {
+			td = "0" // the same as encoding/json
+		}
 		n = w.buildNumberNode(td.String())
 	case string:
 		n = w.buildStringNode(td)
