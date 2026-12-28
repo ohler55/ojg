@@ -755,3 +755,19 @@ func TestScriptDeepEquality(t *testing.T) {
 	}
 	tt.Equal(t, 1, len(jp.MustParseString("$[?@.a==@.b]").Get(godata)))
 }
+
+func TestScriptNegatedOperand(t *testing.T) {
+	data := []any{map[string]any{"a": true}, map[string]any{"a": false}, map[string]any{}}
+	for _, src := range []string{
+		"$[?(!@.a) == false]",
+		"$[?false != (!@.a)]",
+		"$[?(!@.a) == (!@.a)]",
+	} {
+		x := jp.MustParseString(src)
+		out := x.String()
+		tt.Equal(t, x.Get(data), jp.MustParseString(out).Get(data), src, " written as ", out)
+	}
+	eq := jp.Eq(jp.Not(jp.Get(jp.A().C("a"))), jp.ConstBool(false))
+	tt.Equal(t, "((!(@.a)) == false)", eq.String())
+	tt.Equal(t, "((!@.a) == false)", eq.Script().String())
+}

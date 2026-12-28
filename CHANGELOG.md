@@ -4,6 +4,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 The structure and content of this file follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+### Fixed
+- The string form of a JSONPath filter keeps the parentheses around a negated operand so that `(!@.a) == false` is no longer written as `!@.a == false`.
+
 ## [1.28.10] - 2026-11-24
 ### Added
 - JSONPath bracket lists accept slices, wildcards, and filters as members.

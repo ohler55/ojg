@@ -110,8 +110,9 @@ type op struct {
 }
 
 type precBuf struct {
-	prec byte
-	buf  []byte
+	prec    byte
+	negated bool
+	buf     []byte
 }
 
 type multivalue []any
@@ -1046,7 +1047,7 @@ func nextForm(st []any) (any, []any) {
 }
 
 func (s *Script) appendOp(o *op, left, right any) (pb *precBuf) {
-	pb = &precBuf{prec: o.prec}
+	pb = &precBuf{prec: o.prec, negated: o.code == not.code}
 	switch o.code {
 	case not.code:
 		pb.buf = append(pb.buf, o.name...)
@@ -1075,13 +1076,25 @@ func (s *Script) appendOp(o *op, left, right any) (pb *precBuf) {
 		}
 		pb.buf = append(pb.buf, ')')
 	default:
-		pb.buf = s.appendValue(pb.buf, left, o.prec)
+		pb.buf = s.appendOperand(pb.buf, o, left)
 		pb.buf = append(pb.buf, ' ')
 		pb.buf = append(pb.buf, o.name...)
 		pb.buf = append(pb.buf, ' ')
-		pb.buf = s.appendValue(pb.buf, right, o.prec)
+		pb.buf = s.appendOperand(pb.buf, o, right)
 	}
 	return
+}
+
+// appendOperand appends an operand of a binary operator. A not applies to all
+// that follows it up to the next && or || so it has to be in parentheses when it
+// is an operand of any other operator.
+func (s *Script) appendOperand(buf []byte, o *op, v any) []byte {
+	if pb, _ := v.(*precBuf); pb != nil && pb.negated && o.code != and.code && o.code != or.code {
+		buf = append(buf, '(')
+		buf = append(buf, pb.buf...)
+		return append(buf, ')')
+	}
+	return s.appendValue(buf, v, o.prec)
 }
 
 func (s *Script) appendValue(buf []byte, v any, prec byte) []byte {

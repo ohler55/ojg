@@ -290,13 +290,13 @@ func (e *Equation) Append(buf []byte, parens bool) []byte {
 			}
 		default:
 			if e.left != nil {
-				buf = e.left.Append(buf, e.left.o != nil && e.left.o.prec >= e.o.prec)
+				buf = e.appendOperand(buf, e.left)
 			}
 			buf = append(buf, ' ')
 			buf = append(buf, e.o.name...)
 			buf = append(buf, ' ')
 			if e.right != nil {
-				buf = e.right.Append(buf, e.right.o != nil && e.right.o.prec >= e.o.prec)
+				buf = e.appendOperand(buf, e.right)
 			}
 		}
 	}
@@ -304,6 +304,18 @@ func (e *Equation) Append(buf []byte, parens bool) []byte {
 		buf = append(buf, ')')
 	}
 	return buf
+}
+
+// appendOperand appends an operand of a binary operator. A not applies to all
+// that follows it up to the next && or || so it has to be in parentheses when it
+// is an operand of any other operator.
+func (e *Equation) appendOperand(buf []byte, v *Equation) []byte {
+	if v.o != nil && v.o.code == not.code && e.o.code != and.code && e.o.code != or.code {
+		buf = append(buf, '(')
+		buf = v.Append(buf, false)
+		return append(buf, ')')
+	}
+	return v.Append(buf, v.o != nil && v.o.prec >= e.o.prec)
 }
 
 func (e *Equation) appendValue(buf []byte, v any) []byte {
