@@ -1731,3 +1731,29 @@ func TestRecomposeIntToString(t *testing.T) {
 	_, err = r.Recompose([]any{int64(65)}, &list)
 	tt.NotNil(t, err)
 }
+
+func TestRecomposeNamedBool(t *testing.T) {
+	type Flag bool
+	var out struct {
+		A Flag
+		B []Flag
+		C map[string]Flag
+		D *Flag
+		E Flag `json:"e,string"`
+	}
+	_, err := alt.Recompose(map[string]any{
+		"a": true,
+		"b": []any{true},
+		"c": map[string]any{"x": true},
+		"d": true,
+		"e": "true",
+	}, &out)
+	tt.Nil(t, err)
+	tt.Equal(t, true, bool(out.A))
+	tt.Equal(t, 1, len(out.B))
+	tt.Equal(t, true, bool(out.B[0]))
+	tt.Equal(t, true, bool(out.C["x"]))
+	tt.NotNil(t, out.D)
+	tt.Equal(t, true, bool(*out.D))
+	tt.Equal(t, true, bool(out.E))
+}

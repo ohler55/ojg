@@ -734,7 +734,7 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 		rv.Set(reflect.ValueOf(v))
 
 	case reflect.Bool:
-		rv.Set(reflect.ValueOf(v))
+		setBool(v, rv)
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
 		reflect.Float32, reflect.Float64:
@@ -745,6 +745,16 @@ func (r *Recomposer) recomp(v any, rv reflect.Value, typeName string) {
 	default:
 		panic(fmt.Errorf("can not convert (%T)%v to a %s", v, v, rv.Type()))
 	}
+}
+
+// setBool sets the bool rv from v. A plain bool is not assignable to a named
+// bool type so it can not just be set with reflect.
+func setBool(v any, rv reflect.Value) {
+	if b, ok := v.(bool); ok {
+		rv.SetBool(b)
+		return
+	}
+	rv.Set(reflect.ValueOf(v))
 }
 
 // setString preserves the usual Go conversion of integers to characters
@@ -869,12 +879,12 @@ func (r *Recomposer) setValue(v any, rv reflect.Value, sf *reflect.StructField, 
 	case reflect.Bool:
 		if s, ok := v.(string); ok && sf != nil && strings.Contains(sf.Tag.Get("json"), ",string") {
 			if b, err := strconv.ParseBool(s); err == nil {
-				rv.Set(reflect.ValueOf(b))
+				rv.SetBool(b)
 			} else {
 				panic(err)
 			}
 		} else if !r.unmarshalField(v, rv.Addr()) {
-			rv.Set(reflect.ValueOf(v))
+			setBool(v, rv)
 		}
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
