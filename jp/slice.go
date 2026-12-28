@@ -114,7 +114,7 @@ func (f Slice) remove(value any) (out any, changed bool) {
 		}
 	default:
 		rv := reflect.ValueOf(value)
-		if rv.Kind() == reflect.Slice {
+		if rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
 			cnt := rv.Len()
 			if start, end, step := f.startEndStep(cnt); step != 0 {
 				nc := 0
@@ -127,7 +127,7 @@ func (f Slice) remove(value any) (out any, changed bool) {
 				}
 				if changed {
 					changed = false
-					ns := reflect.MakeSlice(rv.Type(), nc, nc)
+					ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), nc, nc)
 					if 0 < step {
 						ni := 0
 						for i := 0; i < cnt; i++ {
@@ -223,7 +223,7 @@ func (f Slice) removeOne(value any) (out any, changed bool) {
 		}
 	default:
 		rv := reflect.ValueOf(value)
-		if rv.Kind() == reflect.Slice {
+		if rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
 			cnt := rv.Len()
 			if start, end, step := f.startEndStep(cnt); step != 0 {
 				nc := 0
@@ -236,7 +236,7 @@ func (f Slice) removeOne(value any) (out any, changed bool) {
 				}
 				if changed {
 					changed = false
-					ns := reflect.MakeSlice(rv.Type(), nc, nc)
+					ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), nc, nc)
 					if 0 < step {
 						ni := 0
 						for i := 0; i < cnt; i++ {

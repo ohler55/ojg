@@ -160,7 +160,7 @@ func (f *Filter) remove(value, root any) (out any, changed bool) {
 	default:
 		rv := reflect.ValueOf(value)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			// You would think that ns.SetLen() would work in a case like
 			// this but it panics as unaddressable so instead the length
 			// is calculated and then a second pass is made to assign the
@@ -177,7 +177,7 @@ func (f *Filter) remove(value, root any) (out any, changed bool) {
 			if changed {
 				changed = false
 				ni := 0
-				ns := reflect.MakeSlice(rv.Type(), nc, nc)
+				ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), nc, nc)
 				for i := 0; i < cnt; i++ {
 					iv := rv.Index(i)
 					if f.matchWithRoot(iv.Interface(), root) {
@@ -287,7 +287,7 @@ func (f *Filter) removeOne(value, root any) (out any, changed bool) {
 	default:
 		rv := reflect.ValueOf(value)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			// You would think that ns.SetLen() would work in a case like
 			// this but it panics as unaddressable so instead the length
 			// is calculated and then a second pass is made to assign the
@@ -304,7 +304,7 @@ func (f *Filter) removeOne(value, root any) (out any, changed bool) {
 			if changed {
 				changed = false
 				ni := 0
-				ns := reflect.MakeSlice(rv.Type(), nc, nc)
+				ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), nc, nc)
 				for i := 0; i < cnt; i++ {
 					iv := rv.Index(i)
 					if !changed && f.matchWithRoot(iv.Interface(), root) {
@@ -459,7 +459,7 @@ func (f *Filter) Walk(rest, path Expr, nodes []any, cb func(path Expr, nodes []a
 	default:
 		rv := reflect.ValueOf(tv)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			cnt := rv.Len()
 			for i := 0; i < cnt; i++ {
 				v := rv.Index(i).Interface()

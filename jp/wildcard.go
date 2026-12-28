@@ -72,10 +72,10 @@ func (f Wildcard) remove(value any) (out any, changed bool) {
 	default:
 		rv := reflect.ValueOf(value)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			if 0 < rv.Len() {
 				changed = true
-				out = reflect.MakeSlice(rv.Type(), 0, 0).Interface()
+				out = reflect.MakeSlice(sliceTypeOf(rv.Type()), 0, 0).Interface()
 			}
 		case reflect.Map:
 			if 0 < rv.Len() {
@@ -135,10 +135,18 @@ func (f Wildcard) removeOne(value any) (out any, changed bool) {
 	default:
 		rv := reflect.ValueOf(value)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			if 0 < rv.Len() {
 				changed = true
-				out = rv.Slice(1, rv.Len()).Interface()
+				if rv.Kind() == reflect.Slice {
+					out = rv.Slice(1, rv.Len()).Interface()
+				} else {
+					ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), rv.Len()-1, rv.Len()-1)
+					for i := 1; i < rv.Len(); i++ {
+						ns.Index(i - 1).Set(rv.Index(i))
+					}
+					out = ns.Interface()
+				}
 			}
 		case reflect.Map:
 			if 0 < rv.Len() {
