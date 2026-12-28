@@ -300,8 +300,12 @@ func (wr *Writer) tightMap(rv reflect.Value, si *sinfo) {
 			}
 		}
 		switch rm.Kind() {
-		case reflect.Slice, reflect.Array, reflect.Map, reflect.String:
+		case reflect.Slice, reflect.Array, reflect.Map:
 			if (wr.OmitNil || wr.OmitEmpty) && rm.Len() == 0 {
+				continue
+			}
+		case reflect.String:
+			if wr.OmitEmpty && rm.Len() == 0 {
 				continue
 			}
 		}

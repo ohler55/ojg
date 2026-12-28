@@ -1842,3 +1842,14 @@ func TestWriteEmptyNumber(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, `{"N":0}`, string(b))
 }
+
+func TestWriteTypedMapOmitNilEmptyString(t *testing.T) {
+	m := map[string]string{"x": ""}
+	opt := oj.Options{OmitNil: true}
+	tt.Equal(t, `{"x":""}`, oj.JSON(m, &opt))
+
+	opt.Indent = 2
+	tt.Equal(t, `{
+  "x": ""
+}`, oj.JSON(m, &opt))
+}

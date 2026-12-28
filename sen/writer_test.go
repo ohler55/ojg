@@ -1350,3 +1350,14 @@ func TestWriteEmptyNumber(t *testing.T) {
 	tt.Equal(t, `[0 1]`, sen.String([]any{n, 1}, &opt))
 	tt.Equal(t, `{a:0 b:1.5}`, sen.String(map[string]any{"a": n, "b": json.Number("1.5")}, &opt))
 }
+
+func TestWriteTypedMapOmitNilEmptyString(t *testing.T) {
+	m := map[string]string{"x": ""}
+	opt := sen.Options{OmitNil: true}
+	tt.Equal(t, `{x:""}`, sen.String(m, &opt))
+
+	opt.Indent = 2
+	tt.Equal(t, `{
+  x: ""
+}`, sen.String(m, &opt))
+}
