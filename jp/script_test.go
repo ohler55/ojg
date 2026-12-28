@@ -291,6 +291,12 @@ func TestScriptBigNumberEval(t *testing.T) {
 	tt.Nil(t, err)
 	result, _ = s.Eval([]any{}, []any{json.Number("7")}).([]any)
 	tt.Equal(t, 0, len(result))
+
+	// Text that is neither an int64 nor a float64 stays a string.
+	s, err = jp.NewScript("(@ == '1e999')")
+	tt.Nil(t, err)
+	result, _ = s.Eval([]any{}, []any{json.Number("1e999")}).([]any)
+	tt.Equal(t, 1, len(result))
 }
 
 func TestScriptNonListEval(t *testing.T) {
