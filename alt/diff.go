@@ -217,6 +217,21 @@ func diff(v0, v1 any, one bool, ignores ...Path) (diffs []Path) {
 			if ignoreKey(k, ignores) {
 				continue
 			}
+			if _, ok := t0[k]; ok {
+				if _, ok := t1[k]; !ok {
+					diffs = append(diffs, Path{k})
+					if one {
+						return
+					}
+					continue
+				}
+			} else if _, ok := t1[k]; ok {
+				diffs = append(diffs, Path{k})
+				if one {
+					return
+				}
+				continue
+			}
 			var ds []Path
 			if 0 < len(ignores) {
 				var childIgnores []Path
