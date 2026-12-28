@@ -53,7 +53,7 @@ func (f Nth) remove(value any) (out any, changed bool) {
 		}
 	default:
 		if rt := reflect.TypeOf(value); rt != nil {
-			if rt.Kind() == reflect.Slice {
+			if rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array {
 				rv := reflect.ValueOf(value)
 				cnt := rv.Len()
 				if 0 < cnt {
@@ -61,7 +61,7 @@ func (f Nth) remove(value any) (out any, changed bool) {
 						i = cnt + i
 					}
 					if 0 <= i && i < cnt {
-						nv := reflect.MakeSlice(rt, cnt-1, cnt-1)
+						nv := reflect.MakeSlice(sliceTypeOf(rt), cnt-1, cnt-1)
 						for j := 0; j < i; j++ {
 							nv.Index(j).Set(rv.Index(j))
 						}

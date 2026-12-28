@@ -154,7 +154,7 @@ func (f Union) removeOne(value any) (out any, changed bool) {
 	default:
 		rv := reflect.ValueOf(value)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			// You would think that ns.SetLen() would work in a case like
 			// this but it panics as unaddressable so instead the length
 			// is calculated and then a second pass is made to assign the
@@ -171,7 +171,7 @@ func (f Union) removeOne(value any) (out any, changed bool) {
 			if changed {
 				changed = false
 				ni := 0
-				ns := reflect.MakeSlice(rv.Type(), nc, nc)
+				ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), nc, nc)
 				for i := 0; i < cnt; i++ {
 					if !changed && f.hasN(i, cnt) {
 						changed = true
@@ -259,7 +259,7 @@ func (f Union) remove(value any) (out any, changed bool) {
 	default:
 		rv := reflect.ValueOf(value)
 		switch rv.Kind() {
-		case reflect.Slice:
+		case reflect.Slice, reflect.Array:
 			// You would think that ns.SetLen() would work in a case like
 			// this but it panics as unaddressable so instead the length
 			// is calculated and then a second pass is made to assign the
@@ -276,7 +276,7 @@ func (f Union) remove(value any) (out any, changed bool) {
 			if changed {
 				changed = false
 				ni := 0
-				ns := reflect.MakeSlice(rv.Type(), nc, nc)
+				ns := reflect.MakeSlice(sliceTypeOf(rv.Type()), nc, nc)
 				for i := 0; i < cnt; i++ {
 					if f.hasN(i, cnt) {
 						changed = true

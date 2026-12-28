@@ -2,6 +2,8 @@
 
 package jp
 
+import "reflect"
+
 // Frag represents a JSONPath fragment. A JSONPath expression is composed of
 // fragments (Frag) linked together to form a full path expression.
 type Frag interface {
@@ -18,4 +20,15 @@ type Frag interface {
 	// fragment. The path is the normalized path up to this point. The nodes
 	// argument is the chain of data elements to the current location.
 	Walk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any))
+}
+
+// sliceTypeOf returns the slice type used for the result of removing
+// elements from a value of type t. Removing elements changes the length, so
+// an array becomes a slice of its element type while a (possibly named)
+// slice keeps its own type.
+func sliceTypeOf(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Array {
+		return reflect.SliceOf(t.Elem())
+	}
+	return t
 }

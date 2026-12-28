@@ -933,3 +933,34 @@ func TestExprRemoveFilterRootMember(t *testing.T) {
 	data := keyedData()
 	tt.Equal(t, 0, len(x.MustRemove(data).(*keyed).entries))
 }
+
+func TestExprRemoveTypedArray(t *testing.T) {
+	for _, tc := range []struct {
+		path   string
+		expect string
+	}{
+		{"$.a[0]", "{a: [2 3]}"},
+		{"$.a[-1]", "{a: [1 2]}"},
+		{"$.a[0:2]", "{a: [3]}"},
+		{"$.a[*]", "{a: []}"},
+		{"$.a[0,2]", "{a: [2]}"},
+		{"$.a[?(@ > 1)]", "{a: [1]}"},
+	} {
+		x := jp.MustParseString(tc.path)
+		data := map[string]any{"a": [3]int{1, 2, 3}}
+		tt.Equal(t, tc.expect, string(pw.Encode(x.MustRemove(data))), tc.path)
+	}
+	for _, tc := range []struct {
+		path   string
+		expect string
+	}{
+		{"$.a[0:2]", "{a: [2 3]}"},
+		{"$.a[*]", "{a: [2 3]}"},
+		{"$.a[0,2]", "{a: [2 3]}"},
+		{"$.a[?(@ > 1)]", "{a: [1 3]}"},
+	} {
+		x := jp.MustParseString(tc.path)
+		data := map[string]any{"a": [3]int{1, 2, 3}}
+		tt.Equal(t, tc.expect, string(pw.Encode(x.MustRemoveOne(data))), tc.path)
+	}
+}
