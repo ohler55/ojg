@@ -1341,3 +1341,12 @@ func TestBytesFieldBase64(t *testing.T) {
 		tt.Equal(t, "AQL/", sen.MustParse([]byte(out)).(map[string]any)["data"], out)
 	}
 }
+
+// An empty json.Number is written as 0, the same as encoding/json does.
+func TestWriteEmptyNumber(t *testing.T) {
+	var n json.Number
+	opt := ojg.Options{Sort: true}
+	tt.Equal(t, `0`, sen.String(n, &opt))
+	tt.Equal(t, `[0 1]`, sen.String([]any{n, 1}, &opt))
+	tt.Equal(t, `{a:0 b:1.5}`, sen.String(map[string]any{"a": n, "b": json.Number("1.5")}, &opt))
+}

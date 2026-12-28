@@ -269,3 +269,8 @@ func TestColorNumber(t *testing.T) {
 	data := []any{json.Number("12345678901234567890")}
 	tt.Equal(t, "s[x012345678901234567890xs]x", sen.String(data, &opt))
 }
+
+func TestColorEmptyNumber(t *testing.T) {
+	opt := sen.Options{Color: true, SyntaxColor: "s", NumberColor: "0", NoColor: "x"}
+	tt.Equal(t, "s[x00xs]x", sen.String([]any{json.Number("")}, &opt))
+}

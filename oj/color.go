@@ -71,6 +71,9 @@ func (wr *Writer) colorJSON(data any, depth int) {
 		wr.buf = wr.AppendTime(wr.buf, td, false)
 
 	case json.Number:
+		if len(td) == 0 {
+			td = "0" // the same as encoding/json
+		}
 		wr.buf = append(wr.buf, wr.NumberColor...)
 		wr.buf = append(wr.buf, td.String()...)
 

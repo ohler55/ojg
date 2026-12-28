@@ -1827,3 +1827,18 @@ func TestWriteNumberFields(t *testing.T) {
   "z": 0
 }`, oj.JSON(&numbers{N: "12.5"}, &opt))
 }
+
+// An empty json.Number is written as 0, the same as encoding/json does.
+func TestWriteEmptyNumber(t *testing.T) {
+	var n json.Number
+	opt := ojg.Options{Sort: true}
+	tt.Equal(t, `0`, oj.JSON(n, &opt))
+	tt.Equal(t, `[0,1]`, oj.JSON([]any{n, 1}, &opt))
+	tt.Equal(t, `[0]`, oj.JSON([]json.Number{n}, &opt))
+	tt.Equal(t, `{"a":0,"b":1.5}`, oj.JSON(map[string]any{"a": n, "b": json.Number("1.5")}, &opt))
+	tt.Equal(t, `{"a":0}`, oj.JSON(map[string]json.Number{"a": n}, &opt))
+
+	b, err := oj.Marshal(&struct{ N *json.Number }{N: &n})
+	tt.Nil(t, err)
+	tt.Equal(t, `{"N":0}`, string(b))
+}
