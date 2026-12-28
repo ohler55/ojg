@@ -1756,4 +1756,8 @@ func TestRecomposeNamedBool(t *testing.T) {
 	tt.NotNil(t, out.D)
 	tt.Equal(t, true, bool(*out.D))
 	tt.Equal(t, true, bool(out.E))
+
+	// A value that is not a bool is still rejected.
+	_, err = alt.Recompose(map[string]any{"a": 1}, &out)
+	tt.NotNil(t, err)
 }
