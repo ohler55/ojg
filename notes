@@ -1,33 +1,10 @@
 
-- benchmarks app
- - add suite for delimited file
-  - generate a file then tests should read, when done remove the file
-   - similar to compare-go-json
-
-- propose marked separated json (delimited file)
- - use some character not allowed in json such as \f to separate json document
-  - for encoding/json use tab or return for separator
-  - for others use \x1E, 'Record Separator'
- - for parsing, read byte between \f and put on chan for parsing
-  - allow lower byte chars between json in general (check spec if there is anything)
-  - maybe configurable for separator character
- - for oj and sen
- - benchmark
-  - file/stream chan parser (no-op, json, oj, sen)
-   - no-op is just read file
-  - with separator (\n)
- - try bufio.Reader.ReadBytes()
- - try custom reader
+- Scan delimited files
+ - unit tests
+ - description
+ - allow lower byte chars between json in general, if stack empty then lower byte chars are okay
+ - try custom reader DelimReader
   - batch read, build callback buffer, reuse with a release() method on the reader
-   -
-
- - set up benchmarks
-  - read file into buffer in batches
-   - change buffer size 4096 and up
-  - read using ParseReader
-  - read and put copies of buffers on chan for parsing
-   - maybe put buffer back on some chan for reuse
-  - add parser worker(s) to parse and make callback or put on another chan
 
 - update readme to point at rfc 9535 instead of draft version for json path
  - rfc 7159 or rfc 8259

@@ -47,7 +47,7 @@ func senParseReuse(b *testing.B) {
 }
 
 func senTokenize(b *testing.B) {
-	sample, _ := os.ReadFile(filename)
+	sample, _ := os.ReadFile(senFilename)
 	b.ResetTimer()
 	h := oj.ZeroHandler{}
 	t := sen.Tokenizer{}
@@ -61,7 +61,7 @@ func senTokenize(b *testing.B) {
 func senTokenizeLoad(b *testing.B) {
 	t := sen.Tokenizer{}
 	h := oj.ZeroHandler{}
-	f, err := os.Open(filename)
+	f, err := os.Open(senFilename)
 	if err != nil {
 		log.Fatalf("Failed to read %s. %s\n", filename, err)
 	}
@@ -76,7 +76,7 @@ func senTokenizeLoad(b *testing.B) {
 
 func senParseReader(b *testing.B) {
 	var p sen.Parser
-	f, err := os.Open(filename)
+	f, err := os.Open(senFilename)
 	if err != nil {
 		log.Fatalf("Failed to read %s. %s\n", filename, err)
 	}
@@ -91,7 +91,7 @@ func senParseReader(b *testing.B) {
 
 func senParseReaderReuse(b *testing.B) {
 	p := sen.Parser{Reuse: true}
-	f, err := os.Open(filename)
+	f, err := os.Open(senFilename)
 	if err != nil {
 		log.Fatalf("Failed to read %s. %s\n", filename, err)
 	}
@@ -105,7 +105,7 @@ func senParseReaderReuse(b *testing.B) {
 }
 
 func senUnmarshalPatient(b *testing.B) {
-	sample, _ := os.ReadFile(patFilename)
+	sample, _ := os.ReadFile(patSenFilename)
 	p := sen.Parser{Reuse: true}
 	b.ResetTimer()
 	for n := 0; n < b.N; n++ {
@@ -192,4 +192,58 @@ func senWriteIndent(b *testing.B) {
 	for n := 0; n < b.N; n++ {
 		wr.MustWrite(w, data)
 	}
+}
+
+func senParseMany(b *testing.B) {
+	f := openPatientsFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan any, 1000)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		for {
+			if v := <-rc; v == nil {
+				break
+			}
+		}
+	}()
+	<-ready
+	b.ResetTimer()
+
+	var p sen.Parser
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		if _, err := p.ParseReader(f, rc); err != nil {
+			log.Fatalf("sen parse failed. %s\n", err)
+		}
+	}
+	rc <- nil
+}
+
+func senScan(b *testing.B) {
+	f := openPatientsSenFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan any, 1000)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		var cnt int
+		for {
+			if v := <-rc; v == nil {
+				break
+			} else {
+				cnt++
+			}
+		}
+	}()
+	<-ready
+	b.ResetTimer()
+
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		sen.Scan(f, 3, '\x1e', rc)
+	}
+	rc <- nil
 }

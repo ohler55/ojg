@@ -232,3 +232,57 @@ func ojWriteIndent(b *testing.B) {
 		wr.MustWrite(w, data)
 	}
 }
+
+func ojParseMany(b *testing.B) {
+	f := openPatientsFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan any, 1000)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		for {
+			if v := <-rc; v == nil {
+				break
+			}
+		}
+	}()
+	<-ready
+	b.ResetTimer()
+
+	var p oj.Parser
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		if _, err := p.ParseReader(f, rc); err != nil {
+			log.Fatalf("oj parse failed. %s\n", err)
+		}
+	}
+	rc <- nil
+}
+
+func ojScan(b *testing.B) {
+	f := openPatientsFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan any, 1000)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		var cnt int
+		for {
+			if v := <-rc; v == nil {
+				break
+			} else {
+				cnt++
+			}
+		}
+	}()
+	<-ready
+	b.ResetTimer()
+
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		oj.Scan(f, 3, '\n', rc)
+	}
+	rc <- nil
+}

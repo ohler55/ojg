@@ -16,10 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ohler55/ojg"
 	"github.com/ohler55/ojg/alt"
 	"github.com/ohler55/ojg/gen"
 	"github.com/ohler55/ojg/jp"
 	"github.com/ohler55/ojg/oj"
+	"github.com/ohler55/ojg/sen"
 )
 
 const (
@@ -30,8 +32,16 @@ const (
 )
 
 var (
+	// TBD also patient.sen and others .sen
 	filename    = "test/patient.json"
-	patFilename = "test/patient.json"
+	senFilename = "test/patient.sen"
+
+	patFilename    = "test/patient.json"
+	patSenFilename = "test/patient.sen"
+
+	patsFilename    = "test/patients.json"
+	patsSenFilename = "test/patients.sen"
+
 	catFilename = "test/citm_catalog.json"
 
 	useCat       = flag.Bool("cat", false, "marshal catalog instead of patient")
@@ -93,111 +103,161 @@ func main() {
 		}
 		defer pprof.StopCPUProfile()
 	}
-	benchSuite("Parse string/[]byte", []*bench{
-		{pkg: "json", name: "Unmarshal", fun: goParse},
-		{pkg: "oj", name: "Parse", fun: ojParse},
-		{pkg: "oj-reuse", name: "Parse", fun: ojParseReuse},
-		{pkg: "gen", name: "Parse", fun: genParse},
-		{pkg: "gen-reuse", name: "Parse", fun: genParseReuse},
-		{pkg: "sen", name: "Parse", fun: senParse},
-		{pkg: "sen-reuse", name: "Parse", fun: senParseReuse},
-	})
+	benchSuite("Parse string/[]byte",
+		`  Parse a string/[]byte. The reuse option reuses maps. The SEN parsers
+  parse a SEN version of the JSON.`,
+		[]*bench{
+			{pkg: "json", name: "Unmarshal", fun: goParse},
+			{pkg: "oj", name: "Parse", fun: ojParse},
+			{pkg: "oj-reuse", name: "Parse", fun: ojParseReuse},
+			{pkg: "gen", name: "Parse", fun: genParse},
+			{pkg: "gen-reuse", name: "Parse", fun: genParseReuse},
+			{pkg: "sen", name: "Parse", fun: senParse},
+			{pkg: "sen-reuse", name: "Parse", fun: senParseReuse},
+		})
 
 	if *useCat {
-		benchSuite("Unmarshal []byte to type", []*bench{
-			{pkg: "json", name: "Unmarshal", fun: goUnmarshalCatalog},
-			{pkg: "oj", name: "Unmarshal", fun: ojUnmarshalCatalog},
-			{pkg: "sen", name: "Unmarshal", fun: senUnmarshalCatalog},
-		})
+		benchSuite("Unmarshal []byte to type",
+			`  Unmarshal a []byte JSON. The SEN parsers parse a SEN version of the JSON.`,
+			[]*bench{
+				{pkg: "json", name: "Unmarshal", fun: goUnmarshalCatalog},
+				{pkg: "oj", name: "Unmarshal", fun: ojUnmarshalCatalog},
+				{pkg: "sen", name: "Unmarshal", fun: senUnmarshalCatalog},
+			})
 	} else {
-		benchSuite("Unmarshal []byte to type", []*bench{
-			{pkg: "json", name: "Unmarshal", fun: goUnmarshalPatient},
-			{pkg: "oj", name: "Unmarshal", fun: ojUnmarshalPatient},
-			{pkg: "sen", name: "Unmarshal", fun: senUnmarshalPatient},
-		})
+		benchSuite("Unmarshal []byte to type",
+			`  Unmarshal into a struct. The SEN parsers parse a SEN version of the JSON.`,
+			[]*bench{
+				{pkg: "json", name: "Unmarshal", fun: goUnmarshalPatient},
+				{pkg: "oj", name: "Unmarshal", fun: ojUnmarshalPatient},
+				{pkg: "sen", name: "Unmarshal", fun: senUnmarshalPatient},
+			})
 	}
-	benchSuite("Tokenize", []*bench{
-		{pkg: "json", name: "Decode", fun: goDecode},
-		{pkg: "oj", name: "Tokenize", fun: ojTokenize},
-		{pkg: "sen", name: "Tokenize", fun: senTokenize},
-	})
-	benchSuite("Parse io.Reader", []*bench{
-		{pkg: "json", name: "Decode", fun: goDecodeReader},
-		{pkg: "oj", name: "ParseReader", fun: ojParseReader},
-		{pkg: "oj-reuse", name: "ParseReader", fun: ojParseReaderReuse},
-		{pkg: "gen", name: "ParseReader", fun: genParseReader},
-		{pkg: "gen-reuse", name: "ParseReader", fun: genParseReaderReuse},
-		{pkg: "sen", name: "ParseReader", fun: senParseReader},
-		{pkg: "sen-reuse", name: "ParseReader", fun: senParseReaderReuse},
-		{pkg: "oj", name: "TokenizeLoad", fun: ojTokenizeLoad},
-		{pkg: "sen", name: "TokenizeLoad", fun: senTokenizeLoad},
-	})
-	benchSuite("Parse chan any", []*bench{
-		{pkg: "json", name: "Parse-chan", fun: goParseChan},
-		{pkg: "oj", name: "Parse", fun: ojParseChan},
-		{pkg: "gen", name: "Parse", fun: genParseChan},
-		{pkg: "sen", name: "Parse", fun: senParseChan},
-	})
+	benchSuite("Tokenize",
+		`  Tokenize JSON []bytes. The SEN parsers parse a SEN version of the same JSON.`,
+		[]*bench{
+			{pkg: "json", name: "Decode", fun: goDecode},
+			{pkg: "oj", name: "Tokenize", fun: ojTokenize},
+			{pkg: "sen", name: "Tokenize", fun: senTokenize},
+		})
+	benchSuite("Parse io.Reader",
+		`  Parse from a file. The reuse option reuses maps. The SEN parsers parse
+  a SEN version of the same file.`,
+		[]*bench{
+			{pkg: "json", name: "Decode", fun: goDecodeReader},
+			{pkg: "oj", name: "ParseReader", fun: ojParseReader},
+			{pkg: "oj-reuse", name: "ParseReader", fun: ojParseReaderReuse},
+			{pkg: "gen", name: "ParseReader", fun: genParseReader},
+			{pkg: "gen-reuse", name: "ParseReader", fun: genParseReaderReuse},
+			{pkg: "sen", name: "ParseReader", fun: senParseReader},
+			{pkg: "sen-reuse", name: "ParseReader", fun: senParseReaderReuse},
+			{pkg: "oj", name: "TokenizeLoad", fun: ojTokenizeLoad},
+			{pkg: "sen", name: "TokenizeLoad", fun: senTokenizeLoad},
+		})
+	benchSuite("Parse chan any",
+		`  Parse []byte and place on a chan.`,
+		[]*bench{
+			{pkg: "json", name: "Parse-chan", fun: goParseChan},
+			{pkg: "oj", name: "Parse", fun: ojParseChan},
+			{pkg: "gen", name: "Parse", fun: genParseChan},
+			{pkg: "sen", name: "Parse", fun: senParseChan},
+		})
+	benchSuite("Scan/Parse delimited file",
+		`  Parse a file with multiple JSONs with each JSON on a single line with
+  each separated by a newline character. Results are placed on a chan. The SEN
+  file uses \x1e as a separator since some fields include newline characters.`,
+		[]*bench{
+			{pkg: "json", name: "Parse-chan", fun: goParseMany},
+			{pkg: "oj", name: "Parse", fun: ojParseMany},
+			{pkg: "sen", name: "Parse", fun: senParseMany},
+			{pkg: "gen", name: "Parse", fun: genParseMany},
+			{pkg: "oj", name: "Scan", fun: ojScan},
+			{pkg: "sen", name: "Scan", fun: senScan},
+			{pkg: "gen", name: "Scan", fun: genScan},
+		})
 
-	benchSuite("Validate string/[]byte", []*bench{
-		{pkg: "json", name: "Valid", fun: goValidate},
-		{pkg: "oj", name: "Valdate", fun: ojValidate},
-	})
+	benchSuite("Validate string/[]byte",
+		`  Validate a string.`,
+		[]*bench{
+			{pkg: "json", name: "Valid", fun: goValidate},
+			{pkg: "oj", name: "Valdate", fun: ojValidate},
+		})
 
-	benchSuite("Validate io.Reader", []*bench{
-		{pkg: "json", name: "Decode", fun: goDecodeReader},
-		{pkg: "oj", name: "Valdate", fun: ojValidateReader},
-	})
+	benchSuite("Validate io.Reader",
+		`  Validate a JSON file. The go json uses a Decoder.`,
+		[]*bench{
+			{pkg: "json", name: "Decode", fun: goDecodeReader},
+			{pkg: "oj", name: "Valdate", fun: ojValidateReader},
+		})
 
-	benchSuite("to JSON", []*bench{
-		{pkg: "json", name: "Marshal", fun: marshalJSON},
-		{pkg: "oj", name: "JSON", fun: ojJSON},
-		{pkg: "sen", name: "SEN", fun: senSEN},
-	})
-	benchSuite("to JSON with indentation", []*bench{
-		{pkg: "json", name: "Marshal", fun: marshalJSONIndent},
-		{pkg: "oj", name: "JSON", fun: ojJSONIndent},
-		{pkg: "sen", name: "Bytes", fun: senSENIndent},
-		{pkg: "pretty", name: "JSON", fun: prettyJSON},
-		{pkg: "pretty", name: "SEN", fun: prettySEN},
-	})
-	benchSuite("to JSON with indentation and sorted keys", []*bench{
-		{pkg: "oj", name: "JSON", fun: ojJSONSort},
-		{pkg: "sen", name: "Bytes", fun: senSENSort},
-		{pkg: "pretty", name: "JSON", fun: prettyJSON},
-		{pkg: "pretty", name: "SEN", fun: prettySEN},
-	})
-	benchSuite("Write indented JSON", []*bench{
-		{pkg: "json", name: "Encode", fun: jsonEncodeIndent},
-		{pkg: "oj", name: "Write", fun: ojWriteIndent},
-		{pkg: "sen", name: "Write", fun: senWriteIndent},
-		{pkg: "pretty", name: "WriteJSON", fun: prettyWriteJSON},
-		{pkg: "pretty", name: "WriteSEN", fun: prettyWriteSEN},
-	})
+	benchSuite("to JSON",
+		`  Encode a struct as flat, no indentation, JSON or SEN.`,
+		[]*bench{
+			{pkg: "json", name: "Marshal", fun: marshalJSON},
+			{pkg: "oj", name: "JSON", fun: ojJSON},
+			{pkg: "sen", name: "SEN", fun: senSEN},
+		})
+	benchSuite("to JSON with indentation",
+		`  Encode a struct as indented JSON or SEN.`,
+		[]*bench{
+			{pkg: "json", name: "Marshal", fun: marshalJSONIndent},
+			{pkg: "oj", name: "JSON", fun: ojJSONIndent},
+			{pkg: "sen", name: "Bytes", fun: senSENIndent},
+			{pkg: "pretty", name: "JSON", fun: prettyJSON},
+			{pkg: "pretty", name: "SEN", fun: prettySEN},
+		})
+	benchSuite("to JSON with indentation and sorted keys",
+		`  encoding/json does not support sorted keys so only oj, sen, and pretty
+  are benchmarked.`,
+		[]*bench{
+			{pkg: "oj", name: "JSON", fun: ojJSONSort},
+			{pkg: "sen", name: "Bytes", fun: senSENSort},
+			{pkg: "pretty", name: "JSON", fun: prettyJSON},
+			{pkg: "pretty", name: "SEN", fun: prettySEN},
+		})
+	benchSuite("Write indented JSON",
+		`  Write simple data.`,
+		[]*bench{
+			{pkg: "json", name: "Encode", fun: jsonEncodeIndent},
+			{pkg: "oj", name: "Write", fun: ojWriteIndent},
+			{pkg: "sen", name: "Write", fun: senWriteIndent},
+			{pkg: "pretty", name: "WriteJSON", fun: prettyWriteJSON},
+			{pkg: "pretty", name: "WriteSEN", fun: prettyWriteSEN},
+		})
 
 	if *useCat {
-		benchSuite("Marshal Struct", []*bench{
-			{pkg: "json", name: "Marshal", fun: goMarshalCatalog},
-			{pkg: "oj", name: "Marshal", fun: ojMarshalCatalog},
-		})
+		benchSuite("Marshal Struct",
+			`  Marshal a larger catelog struct into a []byte.`,
+			[]*bench{
+				{pkg: "json", name: "Marshal", fun: goMarshalCatalog},
+				{pkg: "oj", name: "Marshal", fun: ojMarshalCatalog},
+			})
 	} else {
-		benchSuite("Marshal Struct", []*bench{
-			{pkg: "json", name: "Marshal", fun: goMarshalPatient},
-			{pkg: "oj", name: "Marshal", fun: ojMarshalPatient},
-		})
+		benchSuite("Marshal Struct",
+			`  Marshal a patient struct into a []byte.`,
+			[]*bench{
+				{pkg: "json", name: "Marshal", fun: goMarshalPatient},
+				{pkg: "oj", name: "Marshal", fun: ojMarshalPatient},
+			})
 	}
 
-	benchSuite("Convert or Alter", []*bench{
-		{pkg: "alt", name: "Generify", fun: altGenerify},
-		{pkg: "alt", name: "Alter", fun: altGenAlter},
-	})
+	benchSuite("Convert or Alter",
+		``,
+		[]*bench{
+			{pkg: "alt", name: "Generify", fun: altGenerify},
+			{pkg: "alt", name: "Alter", fun: altGenAlter},
+		})
 
-	benchSuite("JSONPath Get $..a[2].c", []*bench{
-		{pkg: "jp", name: "Get", fun: jpGet},
-	})
-	benchSuite("JSONPath First  $..a[2].c", []*bench{
-		{pkg: "jp", name: "First", fun: jpFirst},
-	})
+	benchSuite("JSONPath Get $..a[2].c",
+		``,
+		[]*bench{
+			{pkg: "jp", name: "Get", fun: jpGet},
+		})
+	benchSuite("JSONPath First  $..a[2].c",
+		``,
+		[]*bench{
+			{pkg: "jp", name: "First", fun: jpFirst},
+		})
 
 	fmt.Println()
 	fmt.Println(" Higher values (longer bars) are better in all cases. The bar graph compares the")
@@ -222,13 +282,15 @@ func main() {
 	fmt.Println()
 }
 
-func benchSuite(title string, suite []*bench) {
+func benchSuite(title, description string, suite []*bench) {
 	if filter != nil && !filter.MatchString(title) {
 		return
 	}
 	fmt.Println()
 	fmt.Println(title)
-
+	if 0 < len(description) {
+		fmt.Println(description)
+	}
 	for _, b := range suite {
 		b.res = testing.Benchmark(b.fun)
 		b.ns = b.res.NsPerOp()
@@ -310,6 +372,80 @@ func loadSample() (data any) {
 		panic(fmt.Sprintf("Failed to parse %s. %s\n", filename, err))
 	}
 	return
+}
+
+func openPatientsFile() *os.File {
+	f, err := os.Open(patsFilename)
+	if err != nil {
+		createPatsFile()
+		if f, err = os.Open(patsFilename); err != nil {
+			log.Fatalf("Failed to open %s. %s\n", patsFilename, err)
+		}
+	}
+	return f
+}
+
+func createPatsFile() {
+	f, err := os.Open(filename)
+	if err != nil {
+		log.Fatalf("Failed to load %s. %s\n", filename, err)
+	}
+	defer func() { _ = f.Close() }()
+
+	var (
+		p    oj.Parser
+		data any
+	)
+	if data, err = p.ParseReader(f); err != nil {
+		log.Fatalf("Failed to parse %s. %s\n", filename, err)
+	}
+	_ = f.Close()
+
+	if f, err = os.Create(patsFilename); err != nil {
+		log.Fatalf("Failed to create %s. %s\n", patsFilename, err)
+	}
+	wr := oj.Writer{Options: ojg.Options{Indent: 0}}
+	for i := 0; i < 1000; i++ {
+		wr.MustWrite(f, data)
+		_, _ = f.Write([]byte{'\n'})
+	}
+}
+
+func openPatientsSenFile() *os.File {
+	f, err := os.Open(patsSenFilename)
+	if err != nil {
+		createPatsSenFile()
+		if f, err = os.Open(patsSenFilename); err != nil {
+			log.Fatalf("Failed to open %s. %s\n", patsSenFilename, err)
+		}
+	}
+	return f
+}
+
+func createPatsSenFile() {
+	f, err := os.Open(filename)
+	if err != nil {
+		log.Fatalf("Failed to load %s. %s\n", filename, err)
+	}
+	defer func() { _ = f.Close() }()
+
+	var (
+		p    oj.Parser
+		data any
+	)
+	if data, err = p.ParseReader(f); err != nil {
+		log.Fatalf("Failed to parse %s. %s\n", filename, err)
+	}
+	_ = f.Close()
+
+	if f, err = os.Create(patsSenFilename); err != nil {
+		log.Fatalf("Failed to create %s. %s\n", patsSenFilename, err)
+	}
+	wr := sen.Writer{Options: ojg.Options{Indent: 0}}
+	for i := 0; i < 1000; i++ {
+		wr.MustWrite(f, data)
+		_, _ = f.Write([]byte{'\x1e'}) // Record Separator
+	}
 }
 
 func getSpecs() (s *specs) {
