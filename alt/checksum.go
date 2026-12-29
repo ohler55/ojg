@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding/json"
 	"hash/crc64"
 	"math"
 	"sort"
@@ -52,6 +53,8 @@ func checksumAppend(b []byte, v any) []byte {
 	case float64:
 		b = appendUint64(b, math.Float64bits(tv))
 	case string:
+		b = append(b, tv...)
+	case json.Number:
 		b = append(b, tv...)
 	case []byte:
 		b = append(b, tv...)

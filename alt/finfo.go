@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding/json"
 	"reflect"
 	"unsafe"
 )
@@ -14,6 +15,8 @@ const (
 )
 
 var nilValue reflect.Value
+
+var numberType = reflect.TypeOf(json.Number(""))
 
 type valFunc func(fi *finfo, rv reflect.Value, addr uintptr) (v any, fv reflect.Value, omit bool)
 
@@ -36,6 +39,15 @@ func valStringNotEmpty(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.
 		return s, nilValue, true
 	}
 	return s, nilValue, false
+}
+
+func valNumber(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+	return json.Number(rv.FieldByIndex(fi.index).String()), nilValue, false
+}
+
+func valNumberNotEmpty(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+	s := rv.FieldByIndex(fi.index).String()
+	return json.Number(s), nilValue, len(s) == 0
 }
 
 func valJustVal(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
@@ -171,13 +183,18 @@ func newFinfo(f *reflect.StructField, key string, fx byte) *finfo {
 		fi.ivalue = float64ValFuncs[fx|embedMask]
 
 	case reflect.String:
-		if (fx & omitMask) != 0 {
+		isNumber := fi.rt == numberType && (fx&strMask) == 0
+		switch {
+		case isNumber && (fx&omitMask) != 0:
+			fi.value = valNumberNotEmpty
+		case isNumber:
+			fi.value = valNumber
+		case (fx & omitMask) != 0:
 			fi.value = valStringNotEmpty
-			fi.ivalue = valStringNotEmpty
-		} else {
+		default:
 			fi.value = valString
-			fi.ivalue = valString
 		}
+		fi.ivalue = fi.value
 	case reflect.Struct:
 		fi.value = valJustVal
 		fi.ivalue = valJustVal

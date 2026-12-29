@@ -1117,7 +1117,7 @@ func TestRecomposeReflectNumber(t *testing.T) {
 	tt.Equal(t, `{
   asFloat: 0.12345678901234568
   asInt: 1234567890123456789
-  asNumber: "0.1234567890123456789"
+  asNumber: 0.1234567890123456789
   asString: "0.1234567890123456789"
 }`, pretty.SEN(&pan))
 

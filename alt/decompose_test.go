@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/ohler55/ojg"
 	"github.com/ohler55/ojg/alt"
+	"github.com/ohler55/ojg/oj"
 	"github.com/ohler55/ojg/tt"
 )
 
@@ -562,4 +564,30 @@ func TestDecomposeTaggedEmbed(t *testing.T) {
 	// Tags are not used so the embedded struct is still flattened.
 	tt.Equal(t, map[string]any{"C": 3, "X": 2},
 		alt.Decompose(decTagEmbedValue{DecTagEmbedIn{C: 3}, 2}, &ojg.Options{KeyExact: true}))
+}
+
+type decNumber struct {
+	Num    json.Number
+	Any    any
+	Ptr    *json.Number
+	Omit   json.Number `json:",omitempty"`
+	Quoted json.Number `json:",string"`
+}
+
+func TestDecomposeJSONNumber(t *testing.T) {
+	big := json.Number("123456789012345678901234567890")
+	for _, f := range []func(v any, options ...*ojg.Options) any{alt.Dup, alt.Alter} {
+		v := f(map[string]any{"a": big, "b": []any{big, "1"}})
+		tt.Equal(t, `{"a":123456789012345678901234567890,"b":[123456789012345678901234567890,"1"]}`, oj.JSON(v, &oj.Options{Sort: true}))
+		tt.Equal(t, `[1,2.5]`, oj.JSON(f([]json.Number{"1", "2.5"})))
+		tt.Equal(t, `{"a":1}`, oj.JSON(f(map[string]json.Number{"a": "1"})))
+
+		v = f(map[string]any{"a": json.Number(""), "b": big}, &ojg.Options{OmitEmpty: true})
+		tt.Equal(t, `{"b":123456789012345678901234567890}`, oj.JSON(v))
+
+		v = f(&decNumber{Num: "1", Any: json.Number("2.5"), Ptr: &big, Quoted: "3"}, &ojg.Options{UseTags: true})
+		tt.Equal(t, `{"Any":2.5,"Num":1,"Ptr":123456789012345678901234567890,"Quoted":"3"}`, oj.JSON(v, &oj.Options{Sort: true}))
+		v = f(decNumber{Num: "1", Omit: "4"}, &ojg.Options{UseTags: true, OmitNil: true, OmitEmpty: true})
+		tt.Equal(t, `{"Num":1,"Omit":4}`, oj.JSON(v, &oj.Options{Sort: true}))
+	}
 }

@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -273,4 +274,16 @@ func TestDiffArrayIgnores3(t *testing.T) {
 
 func TestPathString(t *testing.T) {
 	tt.Equal(t, "a[3].b", alt.Path{"a", 3, "b"}.String())
+}
+
+func TestDiffJSONNumber(t *testing.T) {
+	big := json.Number("123456789012345678901234567890")
+
+	tt.Equal(t, 0, len(alt.Diff([]any{big}, []any{big})))
+	tt.Equal(t, 1, len(alt.Diff([]any{big}, []any{big + "1"})))
+	tt.Equal(t, 1, len(alt.Diff([]any{big}, []any{string(big)})))
+
+	tt.Equal(t, true, alt.Match(map[string]any{"a": big}, map[string]any{"a": big, "b": 1}))
+	tt.Equal(t, false, alt.Match(map[string]any{"a": big}, map[string]any{"a": big + "1"}))
+	tt.Equal(t, false, alt.Match(map[string]any{"a": big}, map[string]any{"a": string(big)}))
 }

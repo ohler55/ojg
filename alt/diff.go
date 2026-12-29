@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"time"
@@ -80,6 +81,10 @@ func Match(fingerprint, target any) bool {
 		if t1, ok := target.(string); !ok || fp != t1 {
 			return false
 		}
+	case json.Number:
+		if t1, ok := target.(json.Number); !ok || fp != t1 {
+			return false
+		}
 	case time.Time:
 		if t1, ok := target.(time.Time); !ok || !fp.Round(TimeTolerance).Equal(t1.Round(TimeTolerance)) {
 			return false
@@ -147,6 +152,10 @@ func diff(v0, v1 any, one bool, ignores ...Path) (diffs []Path) {
 		}
 	case string:
 		if t1, ok := v1.(string); !ok || t0 != t1 {
+			diffs = append(diffs, Path{nil})
+		}
+	case json.Number:
+		if t1, ok := v1.(json.Number); !ok || t0 != t1 {
 			diffs = append(diffs, Path{nil})
 		}
 	case time.Time:

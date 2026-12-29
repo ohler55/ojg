@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -78,4 +79,8 @@ func TestChecksumDecompose(t *testing.T) {
 		b int
 	}
 	tt.Equal(t, uint64(10091151871759098234), alt.Checksum(&quux{a: 1, b: 2}))
+}
+
+func TestChecksumJSONNumber(t *testing.T) {
+	tt.Equal(t, alt.Checksum("123456789012345678901234567890"), alt.Checksum(json.Number("123456789012345678901234567890")))
 }

@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding/json"
 	"reflect"
 	"time"
 	"unsafe"
@@ -66,6 +67,8 @@ func Generify(v any, options ...*Options) (n gen.Node) {
 			n = gen.String(tv)
 		case gen.String:
 			n = tv
+		case json.Number:
+			n = genNumber(tv)
 		case time.Time:
 			n = gen.Time(tv)
 		case gen.Time:
@@ -149,6 +152,8 @@ func GenAlter(v any, options ...*Options) (n gen.Node) {
 			n = gen.String(tv)
 		case gen.String:
 			n = tv
+		case json.Number:
+			n = genNumber(tv)
 		case time.Time:
 			n = gen.Time(tv)
 		case []any:
@@ -191,6 +196,23 @@ func GenAlter(v any, options ...*Options) (n gen.Node) {
 	return
 }
 
+// genNumber converts a json.Number to the node a gen.Parser creates for the
+// same text, a gen.Int, gen.Float, or if too large for either, a gen.Big. An
+// empty json.Number is 0, the same as encoding/json.
+func genNumber(num json.Number) gen.Node {
+	if len(num) == 0 {
+		return gen.Int(0)
+	}
+	var p gen.Parser
+	if n, err := p.Parse([]byte(num)); err == nil {
+		switch n.(type) {
+		case gen.Int, gen.Float, gen.Big:
+			return n
+		}
+	}
+	return gen.String(num)
+}
+
 func reflectGenData(data any, opt *Options) gen.Node {
 	return reflectGenValue(reflect.ValueOf(data), opt)
 }
@@ -210,7 +232,11 @@ func reflectGenValue(rv reflect.Value, opt *Options) (v gen.Node) {
 	case reflect.Struct:
 		v = reflectGenStruct(rv, opt)
 	case reflect.String:
-		v = gen.String(rv.String())
+		if rv.Type() == numberType {
+			v = genNumber(json.Number(rv.String()))
+		} else {
+			v = gen.String(rv.String())
+		}
 	case reflect.Bool:
 		v = gen.Bool(rv.Bool())
 	case reflect.Float32, reflect.Float64:

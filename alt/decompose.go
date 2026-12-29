@@ -4,6 +4,7 @@ package alt
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"math"
 	"reflect"
 	"strconv"
@@ -31,7 +32,7 @@ func convertUint(u uint64, opt *Options) (v any) {
 
 func decompose(v any, opt *Options) any {
 	switch tv := v.(type) {
-	case nil, bool, int64, float64, string:
+	case nil, bool, int64, float64, string, json.Number:
 	case int:
 		v = int64(tv)
 	case int8:
@@ -94,7 +95,7 @@ func decompose(v any, opt *Options) any {
 
 func alter(v any, opt *Options) any {
 	switch tv := v.(type) {
-	case bool, nil, int64, float64, string, time.Time:
+	case bool, nil, int64, float64, string, json.Number, time.Time:
 	case int:
 		v = int64(tv)
 	case int8:
@@ -133,6 +134,11 @@ func alter(v any, opt *Options) any {
 					continue
 				}
 			case string:
+				if opt.OmitEmpty && len(tmv) == 0 {
+					delete(tv, k)
+					continue
+				}
+			case json.Number:
 				if opt.OmitEmpty && len(tmv) == 0 {
 					delete(tv, k)
 					continue
@@ -205,7 +211,11 @@ func reflectValue(rv reflect.Value, val any, opt *Options) (v any) {
 	case reflect.Struct:
 		v = reflectStruct(rv, val, opt)
 	case reflect.String:
-		v = rv.String()
+		if rv.Type() == numberType {
+			v = json.Number(rv.String())
+		} else {
+			v = rv.String()
+		}
 	case reflect.Bool:
 		v = rv.Bool()
 	case reflect.Float32, reflect.Float64:
@@ -328,6 +338,10 @@ func condMapSet(m map[string]any, key string, value any, opt *Options) {
 			return
 		}
 	case string:
+		if opt.OmitEmpty && len(tv) == 0 {
+			return
+		}
+	case json.Number:
 		if opt.OmitEmpty && len(tv) == 0 {
 			return
 		}

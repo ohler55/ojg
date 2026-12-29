@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -324,4 +325,32 @@ func TestGenAlterNode(t *testing.T) {
 	n := gen.Array{gen.Int(1)}
 	v := alt.GenAlter(n)
 	tt.Equal(t, gen.Array{gen.Int(1)}, v)
+}
+
+func TestGenerifyJSONNumber(t *testing.T) {
+	type numbers struct {
+		Num json.Number
+		Ptr *json.Number
+	}
+	big := json.Number("123456789012345678901234567890")
+	for _, f := range []func(v any, options ...*alt.Options) gen.Node{alt.Generify, alt.GenAlter} {
+		for src, expect := range map[json.Number]string{
+			"12":    "gen.Int 12",
+			"-1.5":  "gen.Float -1.5",
+			"1e400": "gen.Big 1e400",
+			"":      "gen.Int 0",
+			big:     "gen.Big 123456789012345678901234567890",
+			// Not numbers.
+			"1.2.3": `gen.String "1.2.3"`,
+			"[1]":   `gen.String "[1]"`,
+		} {
+			n := f(src)
+			tt.Equal(t, expect, fmt.Sprintf("%T %s", n, n), string(src))
+		}
+		tt.Equal(t, `[123456789012345678901234567890]`, f([]any{big}).String())
+
+		n := f(&numbers{Num: "12", Ptr: &big}, &alt.Options{})
+		tt.Equal(t, "gen.Int 12", fmt.Sprintf("%T %s", n.(gen.Object)["num"], n.(gen.Object)["num"]))
+		tt.Equal(t, "gen.Big 123456789012345678901234567890", fmt.Sprintf("%T %s", n.(gen.Object)["ptr"], n.(gen.Object)["ptr"]))
+	}
 }

@@ -7,6 +7,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 ## [Unreleased]
 ### Fixed
 - The string form of a JSONPath filter keeps the parentheses around a negated operand so that `(!@.a) == false` is no longer written as `!@.a == false`.
+- alt.Dup, alt.Decompose, and alt.Alter keep a json.Number instead of changing it to a string.
+- alt.Generify and alt.GenAlter convert a json.Number to a number node instead of a gen.String.
 
 ## [1.28.10] - 2026-11-24
 ### Added
