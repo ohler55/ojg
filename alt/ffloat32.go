@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strconv"
 	"unsafe"
+
+	"github.com/ohler55/ojg"
 )
 
 var float32ValFuncs = [8]valFunc{
@@ -41,7 +43,7 @@ func valFloat32NotEmptyAsString(fi *finfo, rv reflect.Value, addr uintptr) (any,
 }
 
 func ivalFloat32(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
-	return rv.FieldByIndex(fi.index).Float(), nilValue, false
+	return ojg.WidenFloat32(float32(rv.FieldByIndex(fi.index).Float())), nilValue, false
 }
 
 func ivalFloat32AsString(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
@@ -50,7 +52,7 @@ func ivalFloat32AsString(fi *finfo, rv reflect.Value, addr uintptr) (any, reflec
 
 func ivalFloat32NotEmpty(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
 	v := rv.FieldByIndex(fi.index).Float()
-	return v, nilValue, v == 0.0
+	return ojg.WidenFloat32(float32(v)), nilValue, v == 0.0
 }
 
 func ivalFloat32NotEmptyAsString(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
