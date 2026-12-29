@@ -7,6 +7,7 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 ## [Unreleased]
 ### Fixed
 - The string form of a JSONPath filter keeps the parentheses around a negated operand so that `(!@.a) == false` is no longer written as `!@.a == false`.
+- `alt.Float` and `alt.String` convert a `json.Number`, the type the parser uses for a number that is too large or too precise.
 
 ## [1.28.10] - 2026-11-24
 ### Added

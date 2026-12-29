@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"testing"
@@ -56,6 +57,9 @@ func TestString(t *testing.T) {
 		{value: gen.Float(3.2), expect: "3.2", defaults: []string{"d1"}},
 
 		{value: gen.Big("3.1"), expect: "3.1"},
+		{value: json.Number("3.1"), expect: "3.1"},
+		{value: json.Number("12345678901234567890"), expect: "12345678901234567890"},
+		{value: json.Number("3.1"), expect: "d2", defaults: []string{"d1", "d2"}},
 
 		{value: "xyz", expect: "xyz"},
 		{value: []byte("xyz"), expect: "xyz"},

@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -72,6 +73,8 @@ func Float(v any, defaults ...float64) (f float64) {
 				f = float64(sec) + float64(nano-sec*int64(time.Second))/float64(time.Second)
 
 			case gen.Big:
+				return Float(string(tv), defaults...)
+			case json.Number:
 				return Float(string(tv), defaults...)
 
 			default:
