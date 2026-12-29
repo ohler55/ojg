@@ -8,10 +8,6 @@ import (
 	"time"
 )
 
-// 23 for fraction in IEEE 754 which amounts to 7 significant digits. Use base
-// 10 so that numbers look correct when displayed in base 10.
-const fracMax = 10000000.0
-
 // Converter types are used to convert data element to alternate
 // values. Common uses are to match a pattern such as strings representing
 // dates to time.Time.
@@ -189,17 +185,7 @@ retry:
 		v = int64(tv)
 		goto retry
 	case float32:
-		if math.IsNaN(float64(tv)) || math.IsInf(float64(tv), 0) {
-			// The rounding below would turn a non-finite value into a
-			// large negative number.
-			v = float64(tv)
-			goto retry
-		}
-		// This small rounding makes the conversion from 32 bit to 64 bit
-		// display nicer.
-		f, i := math.Frexp(float64(tv))
-		f = float64(int64(f*fracMax)) / fracMax
-		v = math.Ldexp(f, i)
+		v = WidenFloat32(tv)
 		goto retry
 	}
 	return v, false
@@ -230,4 +216,38 @@ func Convert(v any, funcs ...any) any {
 	v, _ = c.convert(v)
 
 	return v
+}
+
+// powersOf10 are the scales used by WidenFloat32.
+var powersOf10 = [...]float64{1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12}
+
+// WidenFloat32 converts a float32 to a float64 that converts back to the same
+// float32. A value with a fraction gets the digits the float32 is displayed
+// with, so 0.1 becomes 0.1 and not 0.10000000149011612 (only 7.038531e-26 is
+// left as it is). A whole number is never changed.
+func WidenFloat32(v float32) float64 {
+	f := float64(v)
+	if f == math.Trunc(f) {
+		return f
+	}
+	// Start with the decimal places that make up to 6 digits, enough for most
+	// values, and then try the 7 to 9 digits other values need. The product is
+	// exact up to the largest scale. A multiplication by 1233 / 4096 is close
+	// enough to log10(2) to get the decimal exponent from the binary one.
+	exp := int(math.Float32bits(v)>>23&0xff) - 126
+	i := 5 - (exp*1233)>>12
+	if i < 1 {
+		i = 1
+	}
+	for ; i < len(powersOf10); i++ {
+		if r := math.RoundToEven(f*powersOf10[i]) / powersOf10[i]; float32(r) == v {
+			return r
+		}
+	}
+	// Parsing the shortest float32 form as a float64 rounds twice and misses
+	// for 7.038531e-26.
+	if r, err := strconv.ParseFloat(strconv.FormatFloat(f, 'g', -1, 32), 64); err == nil && float32(r) == v {
+		return r
+	}
+	return f
 }

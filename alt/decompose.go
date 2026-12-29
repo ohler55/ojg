@@ -12,10 +12,6 @@ import (
 	"github.com/ohler55/ojg"
 )
 
-// 23 for fraction in IEEE 754 which amounts to 7 significant digits. Use base
-// 10 so that numbers look correct when displayed in base 10.
-const fracMax = 10000000.0
-
 func convertUint(u uint64, opt *Options) (v any) {
 	if uint64(math.MaxInt64) < u {
 		if opt.LargeUintAsString {
@@ -51,11 +47,7 @@ func decompose(v any, opt *Options) any {
 	case uint64:
 		v = convertUint(tv, opt)
 	case float32:
-		// This small rounding makes the conversion from 32 bit to 64 bit
-		// display nicer.
-		f, i := math.Frexp(float64(tv))
-		f = float64(int64(f*fracMax)) / fracMax
-		v = math.Ldexp(f, i)
+		v = ojg.WidenFloat32(tv)
 	case []any:
 		a := make([]any, len(tv))
 		for i, m := range tv {
@@ -114,11 +106,7 @@ func alter(v any, opt *Options) any {
 	case uint64:
 		v = convertUint(tv, opt)
 	case float32:
-		// This small rounding makes the conversion from 32 bit to 64 bit
-		// display nicer.
-		f, i := math.Frexp(float64(tv))
-		f = float64(int64(f*fracMax)) / fracMax
-		v = math.Ldexp(f, i)
+		v = ojg.WidenFloat32(tv)
 	case []any:
 		for i, m := range tv {
 			tv[i] = alter(m, opt)
@@ -208,7 +196,9 @@ func reflectValue(rv reflect.Value, val any, opt *Options) (v any) {
 		v = rv.String()
 	case reflect.Bool:
 		v = rv.Bool()
-	case reflect.Float32, reflect.Float64:
+	case reflect.Float32:
+		v = ojg.WidenFloat32(float32(rv.Float()))
+	case reflect.Float64:
 		v = rv.Float()
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		v = rv.Int()

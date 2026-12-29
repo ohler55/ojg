@@ -7,6 +7,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 ## [Unreleased]
 ### Fixed
 - The string form of a JSONPath filter keeps the parentheses around a negated operand so that `(!@.a) == false` is no longer written as `!@.a == false`.
+- alt.Decompose, alt.Alter, alt.Recompose, and ojg.Convert no longer change the value of a float32 such as 1000000 to 999999.9827968.
+- pretty writes a float32 field such as 19.99 of a struct passed by value as 19.99 and not 19.989999771118164.
 
 ## [1.28.10] - 2026-11-24
 ### Added
