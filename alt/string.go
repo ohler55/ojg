@@ -3,6 +3,7 @@
 package alt
 
 import (
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -77,6 +78,8 @@ func String(v any, defaults ...string) (s string) {
 			case gen.Time:
 				s = time.Time(tv).Format(time.RFC3339Nano)
 			case gen.Big:
+				return string(tv)
+			case json.Number:
 				return string(tv)
 
 			default:
