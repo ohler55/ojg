@@ -159,3 +159,39 @@ func TestConverterNonFiniteFloat32(t *testing.T) {
 	tt.Equal(t, math.Inf(1), ojg.Convert(float32(math.Inf(1))))
 	tt.Equal(t, math.Inf(-1), ojg.Convert(float32(math.Inf(-1))))
 }
+
+func TestConverterFloat32(t *testing.T) {
+	var got any
+	keep := func(f float64) (any, bool) {
+		got = f
+		return f, true
+	}
+	for _, f := range []float32{1000000, 12345, 1234.5, 65.25} {
+		_ = ojg.Convert(f, keep)
+		tt.Equal(t, true, got == float64(f), "%v became %v", f, got)
+	}
+}
+
+func TestWidenFloat32(t *testing.T) {
+	for _, f := range []float64{
+		0.0, 0.1, -0.1, 0.3, 3.2, 19.99, 99.95, 1234.5, 1000000, -12345, 0.000001, 21.164062,
+		16777215, 16777216, 1e10, math.MaxFloat32, 3.1415927, 0.33333334, 1.5e-9, math.SmallestNonzeroFloat32,
+	} {
+		w := ojg.WidenFloat32(float32(f))
+		tt.Equal(t, true, w == f || f == math.SmallestNonzeroFloat32 && w == 1e-45, "%g became %g", f, w)
+	}
+	// Every value converts back to the same float32.
+	for u := uint64(0); u <= math.MaxUint32; u += 1000003 {
+		f := math.Float32frombits(uint32(u))
+		if w := ojg.WidenFloat32(f); f == f && f != float32(w) {
+			t.Fatalf("%g became %g", f, w)
+		}
+	}
+	// Parsing "7.038531e-26" as a float64 gives a neighbor of this value.
+	odd := math.Float32frombits(0x15ae43fd)
+	tt.Equal(t, true, float32(ojg.WidenFloat32(odd)) == odd)
+	tt.Equal(t, true, float32(ojg.WidenFloat32(-odd)) == -odd)
+	tt.Equal(t, true, math.IsNaN(ojg.WidenFloat32(float32(math.NaN()))))
+	tt.Equal(t, math.Inf(1), ojg.WidenFloat32(float32(math.Inf(1))))
+	tt.Equal(t, math.Inf(-1), ojg.WidenFloat32(float32(math.Inf(-1))))
+}
