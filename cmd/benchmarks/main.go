@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime/pprof"
 	"sort"
 	"strings"
@@ -33,8 +34,11 @@ var (
 	patFilename = "test/patient.json"
 	catFilename = "test/citm_catalog.json"
 
-	useCat     = flag.Bool("cat", false, "marshal catalog instead of patient")
-	cpuprofile = flag.String("cpuprofile", "", "write cpu profile to `file`")
+	useCat       = flag.Bool("cat", false, "marshal catalog instead of patient")
+	cpuprofile   = flag.String("cpuprofile", "", "write cpu profile to `file`")
+	filterString = flag.String("run", "", "only run benchmarks suites that match this regex`")
+
+	filter *regexp.Regexp
 )
 
 type specs struct {
@@ -69,6 +73,9 @@ func main() {
 	}
 	testing.Init()
 	flag.Parse()
+	if 0 < len(*filterString) {
+		filter = regexp.MustCompile(*filterString)
+	}
 	if 0 < len(flag.Args()) {
 		filename = flag.Args()[0]
 	} else if *useCat {
@@ -118,8 +125,8 @@ func main() {
 		{pkg: "json", name: "Decode", fun: goDecodeReader},
 		{pkg: "oj", name: "ParseReader", fun: ojParseReader},
 		{pkg: "oj-reuse", name: "ParseReader", fun: ojParseReaderReuse},
-		{pkg: "gen", name: "ParseReder", fun: genParseReader},
-		{pkg: "gen-reuse", name: "ParseReder", fun: genParseReaderReuse},
+		{pkg: "gen", name: "ParseReader", fun: genParseReader},
+		{pkg: "gen-reuse", name: "ParseReader", fun: genParseReaderReuse},
 		{pkg: "sen", name: "ParseReader", fun: senParseReader},
 		{pkg: "sen-reuse", name: "ParseReader", fun: senParseReaderReuse},
 		{pkg: "oj", name: "TokenizeLoad", fun: ojTokenizeLoad},
@@ -216,6 +223,9 @@ func main() {
 }
 
 func benchSuite(title string, suite []*bench) {
+	if filter != nil && !filter.MatchString(title) {
+		return
+	}
 	fmt.Println()
 	fmt.Println(title)
 
