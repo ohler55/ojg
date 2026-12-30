@@ -964,3 +964,28 @@ func TestExprRemoveTypedArray(t *testing.T) {
 		tt.Equal(t, tc.expect, string(pw.Encode(x.MustRemoveOne(data))), tc.path)
 	}
 }
+
+func TestExprRemoveOneOrder(t *testing.T) {
+	for _, d := range []struct {
+		path   string
+		expect string
+	}{
+		{path: "$[*][0][0]", expect: "[[[]] [[2]] [[3]]]"},
+		{path: "$[:][0][0]", expect: "[[[]] [[2]] [[3]]]"},
+		{path: "$[::-1][0][0]", expect: "[[[1]] [[2]] [[]]]"},
+		{path: "$[0,1,2][0][0]", expect: "[[[]] [[2]] [[3]]]"},
+	} {
+		x := jp.MustParseString(d.path)
+		for _, data := range []any{
+			[]any{[]any{[]any{1}}, []any{[]any{2}}, []any{[]any{3}}},
+			gen.Array{
+				gen.Array{gen.Array{gen.Int(1)}},
+				gen.Array{gen.Array{gen.Int(2)}},
+				gen.Array{gen.Array{gen.Int(3)}},
+			},
+			[][][]int{{{1}}, {{2}}, {{3}}},
+		} {
+			tt.Equal(t, d.expect, string(pw.Encode(x.MustRemoveOne(data))), "%s on a %T", d.path, data)
+		}
+	}
+}

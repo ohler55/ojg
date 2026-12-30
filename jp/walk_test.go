@@ -119,6 +119,29 @@ func testExprWalk(t *testing.T, generic bool) {
 	}
 }
 
+func TestExprWalkDescentWildcard(t *testing.T) {
+	data := map[string]any{"o": map[string]any{"a": int64(1)}}
+	x := jp.MustParseString("$..*")
+	var values []any
+	x.Walk(data, func(path jp.Expr, nodes []any) {
+		values = append(values, nodes[len(nodes)-1])
+	})
+	tt.Equal(t, []any{map[string]any{"a": int64(1)}, int64(1)}, values)
+
+	values = nil
+	jp.MustParseString("$..o").Walk(data, func(path jp.Expr, nodes []any) {
+		values = append(values, nodes[len(nodes)-1])
+	})
+	tt.Equal(t, []any{map[string]any{"a": int64(1)}}, values)
+
+	data2 := []any{[]any{int64(1)}, int64(2)}
+	values = nil
+	x.Walk(data2, func(path jp.Expr, nodes []any) {
+		values = append(values, nodes[len(nodes)-1])
+	})
+	tt.Equal(t, []any{[]any{int64(1)}, int64(2), int64(1)}, values)
+}
+
 func TestExprWalkBracket(t *testing.T) {
 	opt := ojg.Options{Sort: true, Indent: 0}
 	data := sen.MustParse([]byte("{a:1}"))

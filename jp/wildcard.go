@@ -367,6 +367,21 @@ func (f Wildcard) Walk(rest, path Expr, nodes []any, cb func(path Expr, nodes []
 	wildWalk(rest, path, nodes, cb, nil)
 }
 
+func walkNext(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f Frag) {
+	if f != nil {
+		if len(rest) == 0 {
+			cb(path, nodes)
+		}
+		f.Walk(rest, path, nodes, cb)
+		return
+	}
+	if 0 < len(rest) {
+		rest[0].Walk(rest[1:], path, nodes, cb)
+	} else {
+		cb(path, nodes)
+	}
+}
+
 func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f Frag) {
 	path = append(path, nil)
 	data := nodes[len(nodes)-1]
@@ -376,14 +391,7 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 		for i, v := range tv {
 			path[len(path)-1] = Nth(i)
 			nodes[len(nodes)-1] = v
-			if 0 < len(rest) {
-				rest[0].Walk(rest[1:], path, nodes, cb)
-			} else {
-				cb(path, nodes)
-			}
-			if f != nil {
-				f.Walk(rest, path, nodes, cb)
-			}
+			walkNext(rest, path, nodes, cb, f)
 		}
 	case map[string]any:
 		if 0 < len(tv) {
@@ -396,28 +404,14 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 				v := tv[k]
 				path[len(path)-1] = Child(k)
 				nodes[len(nodes)-1] = v
-				if 0 < len(rest) {
-					rest[0].Walk(rest[1:], path, nodes, cb)
-				} else {
-					cb(path, nodes)
-				}
-				if f != nil {
-					f.Walk(rest, path, nodes, cb)
-				}
+				walkNext(rest, path, nodes, cb, f)
 			}
 		}
 	case gen.Array:
 		for i, v := range tv {
 			path[len(path)-1] = Nth(i)
 			nodes[len(nodes)-1] = v
-			if 0 < len(rest) {
-				rest[0].Walk(rest[1:], path, nodes, cb)
-			} else {
-				cb(path, nodes)
-			}
-			if f != nil {
-				f.Walk(rest, path, nodes, cb)
-			}
+			walkNext(rest, path, nodes, cb, f)
 		}
 	case gen.Object:
 		if 0 < len(tv) {
@@ -430,28 +424,14 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 				v := tv[k]
 				path[len(path)-1] = Child(k)
 				nodes[len(nodes)-1] = v
-				if 0 < len(rest) {
-					rest[0].Walk(rest[1:], path, nodes, cb)
-				} else {
-					cb(path, nodes)
-				}
-				if f != nil {
-					f.Walk(rest, path, nodes, cb)
-				}
+				walkNext(rest, path, nodes, cb, f)
 			}
 		}
 	case Indexed:
 		for i := 0; i < tv.Size(); i++ {
 			path[len(path)-1] = Nth(i)
 			nodes[len(nodes)-1] = tv.ValueAtIndex(i)
-			if 0 < len(rest) {
-				rest[0].Walk(rest[1:], path, nodes, cb)
-			} else {
-				cb(path, nodes)
-			}
-			if f != nil {
-				f.Walk(rest, path, nodes, cb)
-			}
+			walkNext(rest, path, nodes, cb, f)
 		}
 	case Keyed:
 		keys := tv.Keys()
@@ -459,14 +439,7 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 		for _, k := range keys {
 			path[len(path)-1] = Child(k)
 			nodes[len(nodes)-1], _ = tv.ValueForKey(k)
-			if 0 < len(rest) {
-				rest[0].Walk(rest[1:], path, nodes, cb)
-			} else {
-				cb(path, nodes)
-			}
-			if f != nil {
-				f.Walk(rest, path, nodes, cb)
-			}
+			walkNext(rest, path, nodes, cb, f)
 		}
 	case nil, bool, string, float64, float32, gen.Bool, gen.Float, gen.String,
 		int, uint, int8, int16, int32, int64, uint8, uint16, uint32, uint64, gen.Int:
@@ -490,14 +463,7 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 					if rv.CanInterface() {
 						path[len(path)-1] = Child(rt.Field(i).Name)
 						nodes[len(nodes)-1] = rv.Interface()
-						if 0 < len(rest) {
-							rest[0].Walk(rest[1:], path, nodes, cb)
-						} else {
-							cb(path, nodes)
-						}
-						if f != nil {
-							f.Walk(rest, path, nodes, cb)
-						}
+						walkNext(rest, path, nodes, cb, f)
 					}
 				}
 			case reflect.Slice, reflect.Array:
@@ -507,14 +473,7 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 					if rv.CanInterface() {
 						path[len(path)-1] = Nth(i)
 						nodes[len(nodes)-1] = rv.Interface()
-						if 0 < len(rest) {
-							rest[0].Walk(rest[1:], path, nodes, cb)
-						} else {
-							cb(path, nodes)
-						}
-						if f != nil {
-							f.Walk(rest, path, nodes, cb)
-						}
+						walkNext(rest, path, nodes, cb, f)
 					}
 				}
 			case reflect.Map:
@@ -527,14 +486,7 @@ func wildWalk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any), f F
 					if rv.CanInterface() {
 						path[len(path)-1] = Child(kv.String())
 						nodes[len(nodes)-1] = rv.Interface()
-						if 0 < len(rest) {
-							rest[0].Walk(rest[1:], path, nodes, cb)
-						} else {
-							cb(path, nodes)
-						}
-						if f != nil {
-							f.Walk(rest, path, nodes, cb)
-						}
+						walkNext(rest, path, nodes, cb, f)
 					}
 				}
 			}

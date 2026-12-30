@@ -3,6 +3,7 @@
 package alt_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -64,6 +65,10 @@ func TestFloat(t *testing.T) {
 		{value: gen.String("3.3"), expect: 3.3},
 		{value: gen.String("3x"), expect: 5.5, defaults: []float64{4.4, 5.5}},
 		{value: gen.Big("3.3"), expect: 3.3},
+		{value: json.Number("3.3"), expect: 3.3},
+		{value: json.Number("12345678901234567890"), expect: 12345678901234567890.0},
+		{value: json.Number("3.3"), expect: 5.5, defaults: []float64{4.4, 5.5}},
+		{value: json.Number("3x"), expect: 4.4, defaults: []float64{4.4}},
 
 		{value: tm, expect: 1586709244.123456789},
 		{value: tm, expect: 5.5, defaults: []float64{4.4, 5.5}},

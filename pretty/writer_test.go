@@ -588,3 +588,11 @@ func TestJSONEmptyNumber(t *testing.T) {
 	data := []any{json.Number(""), map[string]any{"x": json.Number("")}}
 	tt.Equal(t, `[0, {"x": 0}]`, pretty.JSON(data, 80.3))
 }
+
+func TestFloat32Field(t *testing.T) {
+	type Item struct {
+		Price float32
+	}
+	tt.Equal(t, `{"price": 19.99}`, pretty.JSON(Item{Price: 19.99}))
+	tt.Equal(t, `{"price": 19.99}`, pretty.JSON(&Item{Price: 19.99}))
+}

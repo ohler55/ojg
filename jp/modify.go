@@ -116,6 +116,7 @@ done:
 		stack[len(stack)-2] = stack[len(stack)-1]
 		stack[len(stack)-1] = nil
 		stack = stack[:len(stack)-1]
+		base := len(stack)
 
 		switch tf := f.(type) {
 		case Child:
@@ -385,8 +386,10 @@ done:
 						}
 					}
 				} else {
-					for _, v := range reflectGetWild(tv) {
-						stack = stackAddValue(stack, v)
+					// The values are in reverse order already.
+					got := reflectGetWild(tv)
+					for i := len(got) - 1; 0 <= i; i-- {
+						stack = stackAddValue(stack, got[i])
 					}
 				}
 			}
@@ -683,8 +686,10 @@ done:
 						}
 					}
 				} else {
-					for _, v := range reflectGetSlice(tv, tf) {
-						stack = stackAddValue(stack, v)
+					// The values are in reverse order already.
+					got := reflectGetSlice(tv, tf)
+					for i := len(got) - 1; 0 <= i; i-- {
+						stack = stackAddValue(stack, got[i])
 					}
 				}
 			}
@@ -892,6 +897,13 @@ done:
 			stack = append(stack, prev)
 		}
 		if int(fi) < len(wx)-1 {
+			switch f.(type) {
+			case Wildcard, Union, Slice:
+				// Reverse the added values so the first match is on top of the stack.
+				for i, j := base, len(stack)-1; i < j; i, j = i+1, j-1 {
+					stack[i], stack[j] = stack[j], stack[i]
+				}
+			}
 			if _, ok := stack[len(stack)-1].(fragIndex); !ok {
 				fi++
 				f = wx[fi]

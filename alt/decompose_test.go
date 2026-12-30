@@ -64,6 +64,53 @@ func TestDecomposeNumbers(t *testing.T) {
 	tt.Equal(t, []any{"9223372036854775808", "9223372036854775809"}, a2)
 }
 
+type decFloat32 float32
+
+type decFloats struct {
+	Val   float32
+	Ptr   *float32
+	Named decFloat32
+	Omit  float32
+}
+
+func TestDecomposeFloat32(t *testing.T) {
+	for _, f := range []float64{1000000, 12345, 1234.5, 65.25, 19.99, 99.95, 0.1, -0.3} {
+		f32 := float32(f)
+		s := decFloats{Val: f32, Ptr: &f32, Named: decFloat32(f32), Omit: f32}
+		opt := alt.Options{OmitEmpty: true}
+		for name, v := range map[string]any{
+			"Decompose":       alt.Decompose(f32),
+			"Decompose slice": alt.Decompose([]float32{f32}).([]any)[0],
+			"Decompose map":   alt.Decompose(map[string]float32{"a": f32}).(map[string]any)["a"],
+			"Decompose named": alt.Decompose(decFloat32(f32)),
+			"Alter":           alt.Alter(f32),
+			"Recompose":       alt.MustRecompose([]any{f32}).([]any)[0],
+		} {
+			tt.Equal(t, true, v == f, "%s: expected %g, got %T %v", name, f, v, v)
+		}
+		for name, v := range map[string]any{
+			"struct":           alt.Decompose(s),
+			"struct OmitEmpty": alt.Decompose(s, &opt),
+		} {
+			m, _ := v.(map[string]any)
+			for _, k := range []string{"val", "ptr", "named", "omit"} {
+				tt.Equal(t, true, m[k] == f, "%s %s: expected %g, got %T %v", name, k, f, m[k], m[k])
+			}
+		}
+		// The fields of a struct given as a pointer remain a float32.
+		for name, v := range map[string]any{
+			"pointer":           alt.Decompose(&s),
+			"pointer OmitEmpty": alt.Decompose(&s, &opt),
+		} {
+			m, _ := v.(map[string]any)
+			tt.Equal(t, true, m["ptr"] == f, "%s ptr: expected %g, got %T %v", name, f, m["ptr"], m["ptr"])
+			for _, k := range []string{"val", "named", "omit"} {
+				tt.Equal(t, true, m[k] == f32, "%s %s: expected %g, got %T %v", name, k, f32, m[k], m[k])
+			}
+		}
+	}
+}
+
 func TestDecomposeStruct(t *testing.T) {
 	d := Dummy{Val: 3, Nest: &Dummy{Val: 2}, hidden: 3}
 	v := alt.Decompose(&d)

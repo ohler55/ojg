@@ -167,5 +167,8 @@ func (f Descent) locate(pp Expr, data, root any, rest Expr, max int) (locs []Exp
 
 // Walk each element in the tree of elements.
 func (f Descent) Walk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any)) {
+	if 0 < len(rest) {
+		rest[0].Walk(rest[1:], path, nodes, cb)
+	}
 	wildWalk(rest, path, nodes, cb, f)
 }
