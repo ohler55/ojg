@@ -143,6 +143,8 @@ func TestSENTagOmitZero(t *testing.T) {
 	sample.A[1] = 1
 	out = wr.MustSEN(sample)
 	tt.Equal(t, `{a:[0 1] n:3}`, string(out))
+	out = wr.MustSEN(&sample)
+	tt.Equal(t, `{a:[0 1] n:3}`, string(out))
 }
 
 func TestSENTagOmitEmpty(t *testing.T) {

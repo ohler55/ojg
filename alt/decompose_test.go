@@ -63,6 +63,8 @@ func TestDecomposeOmitZero(t *testing.T) {
 	sample.A[1] = 1
 	v = alt.Decompose(sample, &ojg.Options{UseTags: true})
 	tt.Equal(t, map[string]any{"a": []any{int64(0), int64(1)}, "n": int64(3)}, v)
+	v = alt.Decompose(&sample, &ojg.Options{UseTags: true})
+	tt.Equal(t, map[string]any{"a": []any{int64(0), int64(1)}, "n": int64(3)}, v)
 
 	sample.A = [2]int{}
 	v = alt.Alter(sample, &ojg.Options{UseTags: true})
