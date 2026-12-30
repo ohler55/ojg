@@ -514,6 +514,15 @@ func TestSENEmpty(t *testing.T) {
 	tt.Equal(t, `{}`, genOut)
 }
 
+func TestWriteOmitZero(t *testing.T) {
+	type Sample struct {
+		H time.Time `json:"h,omitzero"`
+		N int       `json:"n"`
+	}
+	out := pretty.JSON(&Sample{N: 3}, &ojg.Options{UseTags: true})
+	tt.Equal(t, `{"n": 3}`, out)
+}
+
 func TestWriteFloatFormat(t *testing.T) {
 	var wr pretty.Writer
 	wr.FloatFormat = "%05.2f"
