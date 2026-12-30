@@ -14,6 +14,10 @@ import (
 
 const maxParsers = 20
 
+// Scan makes use of multiple parsers to process a file or stream that uses a
+// delimiter to separate JSON documents. If a parserCount is greater than 1
+// the order that JSON documents are parsed may not be in the same order as
+// they appear in the file being scanned.
 func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	sr := bufio.NewReader(r)
 	pchan := make(chan []byte, 100)
@@ -38,8 +42,7 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 				maps:   make([]Object, 0, 16),
 				mode:   valueMap,
 			}
-			p.noff = -1
-			p.line = 1
+			p.OnlyOne = true
 			p.num.Conv = ojg.DefaultNumConvMethod
 			for _, a := range args {
 				switch ta := a.(type) {
@@ -57,6 +60,18 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 			defer wg.Done()
 			for {
 				if block, active := <-pchan; active {
+					// Reset the parser
+					p.stack = p.stack[:0]
+					p.tmp = p.tmp[:0]
+					p.starts = p.starts[:0]
+					p.hi = 0
+					p.result = nil
+					p.noff = -1
+					p.line = 1
+					p.started = false
+					p.mi = 0
+					p.mode = valueMap
+					p.num.Reset()
 					if err := p.parseBuffer(block, true); err != nil {
 						// Convert the error to a String and post the result.
 						if p.cb != nil {
