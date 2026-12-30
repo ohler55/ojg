@@ -11,6 +11,7 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - alt.Decompose, alt.Alter, alt.Recompose, and ojg.Convert no longer change the value of a float32 such as 1000000 to 999999.9827968.
 - pretty writes a float32 field such as 19.99 of a struct passed by value as 19.99 and not 19.989999771118164.
 - `alt.Float` and `alt.String` convert a `json.Number`, the type the parser uses for a number that is too large or too precise.
+- JSONPath ModifyOne and RemoveOne change the first match and not the last when a wildcard, slice, or union is followed by more of the path.
 
 ## [1.28.10] - 2026-11-24
 ### Added

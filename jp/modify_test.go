@@ -3,6 +3,7 @@
 package jp_test
 
 import (
+	"fmt"
 	"sort"
 	"testing"
 
@@ -560,5 +561,60 @@ func TestExprModifyMapNil(t *testing.T) {
 		x := jp.MustParseString(d.path)
 		tt.Equal(t, d.all, pretty.SEN(x.MustModify(d.data(), setNil)), "%s on a %T", d.path, d.data())
 		tt.Equal(t, d.one, pretty.SEN(x.MustModifyOne(d.data(), setNil)), "%s on a %T, one", d.path, d.data())
+	}
+}
+
+func TestExprModifyOrder(t *testing.T) {
+	type object struct {
+		A []any
+		B []any
+	}
+	nested := []func() any{
+		func() any { return []any{[]any{[]any{1}}, []any{[]any{2}}, []any{[]any{3}}} },
+		func() any {
+			return gen.Array{
+				gen.Array{gen.Array{gen.Int(1)}},
+				gen.Array{gen.Array{gen.Int(2)}},
+				gen.Array{gen.Array{gen.Int(3)}},
+			}
+		},
+		func() any { return orderedFromSimple([]any{[]any{[]any{1}}, []any{[]any{2}}, []any{[]any{3}}}) },
+		func() any { return [][][]int{{{1}}, {{2}}, {{3}}} },
+	}
+	for _, d := range []struct {
+		path string
+		data []func() any
+		all  string
+		one  string
+	}{
+		{path: "$[*][0][0]", data: nested, all: "[1 2 3]", one: "[1]"},
+		{path: "$[*][*][0]", data: nested, all: "[1 2 3]", one: "[1]"},
+		{path: "$[1:][0][0]", data: nested, all: "[2 3]", one: "[2]"},
+		{path: "$[::-1][0][0]", data: nested, all: "[3 2 1]", one: "[3]"},
+		{path: "$[0,1,2][0][0]", data: nested, all: "[1 2 3]", one: "[1]"},
+		{path: "$[*][0]", all: "[1 2]", one: "[1]", data: []func() any{
+			func() any { return &object{A: []any{1}, B: []any{2}} },
+			func() any { return map[string][]any{"a": {1}, "b": {2}} },
+			func() any {
+				return &keyed{ordered: ordered{entries: []*entry{{key: "a", value: []any{1}}, {key: "b", value: []any{2}}}}}
+			},
+		}},
+		{path: "$['a','b'][0]", all: "[1 2]", one: "[1]", data: []func() any{
+			func() any { return map[string]any{"a": []any{1}, "b": []any{2}} },
+		}},
+	} {
+		x := jp.MustParseString(d.path)
+		for _, build := range d.data {
+			var called []any
+			modifier := func(element any) (any, bool) {
+				called = append(called, element)
+				return element, true
+			}
+			x.MustModify(build(), modifier)
+			tt.Equal(t, d.all, fmt.Sprint(called), "%s on a %T", d.path, build())
+			called = nil
+			x.MustModifyOne(build(), modifier)
+			tt.Equal(t, d.one, fmt.Sprint(called), "%s on a %T, one", d.path, build())
+		}
 	}
 }
