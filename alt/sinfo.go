@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/ohler55/ojg"
+	"github.com/ohler55/ojg/internal/omitzero"
 )
 
 const (
@@ -121,6 +122,7 @@ func buildTagFields(rt reflect.Type, nested, omitEmpty bool) (fa []*finfo) {
 				}
 			}
 		} else {
+			omitZero := false
 			key := f.Name
 			if tag, ok := f.Tag.Lookup("json"); ok && 0 < len(tag) {
 				parts := strings.Split(tag, ",")
@@ -134,12 +136,28 @@ func buildTagFields(rt reflect.Type, nested, omitEmpty bool) (fa []*finfo) {
 					switch p {
 					case "omitempty":
 						fx |= omitMask
+					case "omitzero":
+						omitZero = true
 					case "string":
 						fx |= strMask
 					}
 				}
 			}
-			fa = append(fa, newFinfo(&f, key, fx))
+			fi := newFinfo(&f, key, fx)
+			if omitZero {
+				z := omitzero.Checker(f.Type)
+				wrap := func(vf valFunc) valFunc {
+					return func(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+						if z(rv.FieldByIndex(fi.index)) {
+							return nil, nilValue, true
+						}
+						return vf(fi, rv, addr)
+					}
+				}
+				fi.value = wrap(fi.value)
+				fi.ivalue = wrap(fi.ivalue)
+			}
+			fa = append(fa, fi)
 		}
 	}
 	return

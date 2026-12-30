@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/ohler55/ojg"
 	"github.com/ohler55/ojg/gen"
@@ -126,6 +127,22 @@ func TestSENTagAsString(t *testing.T) {
 	tt.Equal(t,
 		`{a:"1" a16:"3" a32:"4" a64:"5" a8:"2" b:"6" b16:"8" b32:"9" b64:"10" b8:"7" f32:"11.5" f64:"12.5" no:"false" yes:"true" z:abc}`,
 		string(out))
+}
+
+func TestSENTagOmitZero(t *testing.T) {
+	type Sample struct {
+		H time.Time `json:"h,omitzero"`
+		A [2]int    `json:"a,omitzero"`
+		N int       `json:"n"`
+	}
+	sample := Sample{N: 3}
+	wr := sen.Writer{Options: ojg.Options{UseTags: true}}
+	out := wr.MustSEN(&sample)
+	tt.Equal(t, `{n:3}`, string(out))
+
+	sample.A[1] = 1
+	out = wr.MustSEN(sample)
+	tt.Equal(t, `{a:[0 1] n:3}`, string(out))
 }
 
 func TestSENTagOmitEmpty(t *testing.T) {

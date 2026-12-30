@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"unsafe"
+
+	"github.com/ohler55/ojg/internal/omitzero"
 )
 
 const (
@@ -118,6 +120,7 @@ func buildTagFields(rt reflect.Type, out, pretty, embedded, omitEmpty bool) (fa 
 		} else {
 			asString := false
 			omit := omitEmpty
+			omitZero := false
 			key := f.Name
 			if tag, ok := f.Tag.Lookup("json"); ok && 0 < len(tag) {
 				parts := strings.Split(tag, ",")
@@ -131,12 +134,28 @@ func buildTagFields(rt reflect.Type, out, pretty, embedded, omitEmpty bool) (fa 
 					switch p {
 					case "omitempty":
 						omit = true
+					case "omitzero":
+						omitZero = true
 					case "string":
 						asString = true
 					}
 				}
 			}
-			fa = append(fa, newFinfo(&f, key, omit, asString, pretty, embedded, omitEmpty))
+			fi := newFinfo(&f, key, omit, asString, pretty, embedded, omitEmpty)
+			if omitZero {
+				z := omitzero.Checker(f.Type)
+				wrap := func(af appendFunc) appendFunc {
+					return func(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
+						if z(rv.FieldByIndex(fi.index)) {
+							return buf, nil, aSkip
+						}
+						return af(fi, buf, rv, addr, safe)
+					}
+				}
+				fi.Append = wrap(fi.Append)
+				fi.iAppend = wrap(fi.iAppend)
+			}
+			fa = append(fa, fi)
 		}
 	}
 	return

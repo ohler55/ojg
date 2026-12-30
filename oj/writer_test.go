@@ -1326,6 +1326,127 @@ func TestWriteOmitemptyDecoration(t *testing.T) {
 	tt.Equal(t, `{"a":null,"c":null}`, string(j))
 }
 
+type ozValue struct {
+	N int
+}
+
+func (z ozValue) IsZero() bool {
+	return z.N == -1
+}
+
+type ozPointer struct {
+	N int
+}
+
+func (z *ozPointer) IsZero() bool {
+	return z != nil && z.N == -1
+}
+
+type ozZeroer interface {
+	IsZero() bool
+}
+
+func TestWriteStructOmitZero(t *testing.T) {
+	type Sample struct {
+		H time.Time `json:"h,omitzero"`
+		A [2]int    `json:"a,omitzero"`
+		S struct {
+			X int
+			Y string
+		} `json:"s,omitzero"`
+		E []int `json:"e,omitempty,omitzero"`
+		F []int `json:"f,omitzero"`
+		N int   `json:"n"`
+	}
+	var sample Sample
+	sample.N = 3
+	sample.E = []int{}
+
+	j, err := oj.Marshal(sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3}`, string(j))
+
+	sample.F = []int{}
+	j, err = oj.Marshal(sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"f":[],"n":3}`, string(j))
+	sample.F = nil
+
+	sample.A[1] = 1
+	j, err = oj.Marshal(&sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"a":[0,1],"n":3}`, string(j))
+
+	sample.A = [2]int{}
+	sample.S.X = 1
+	j, err = oj.Marshal(sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3,"s":{"X":1,"Y":""}}`, string(j))
+}
+
+func TestWriteStructOmitZeroIsZero(t *testing.T) {
+	type Sample struct {
+		V  ozValue    `json:"v,omitzero"`
+		P  ozPointer  `json:"p,omitzero"`
+		PP *ozPointer `json:"pp,omitzero"`
+		I  ozZeroer   `json:"i,omitzero"`
+		N  int        `json:"n"`
+	}
+	sample := Sample{N: 3}
+	j, err := oj.Marshal(sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3,"p":{"N":0},"v":{"N":0}}`, string(j))
+
+	sample.V.N = -1
+	sample.P.N = -1
+	sample.PP = &ozPointer{N: -1}
+	sample.I = ozValue{N: -1}
+	j, err = oj.Marshal(&sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3}`, string(j))
+
+	sample.I = (*ozPointer)(nil)
+	j, err = oj.Marshal(sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3}`, string(j))
+}
+
+func TestWriteStructOmitZeroEmbedded(t *testing.T) {
+	type hidden struct {
+		A int `json:"a,omitzero"`
+	}
+	type Sample struct {
+		hidden
+		B int `json:"b"`
+	}
+	j, err := oj.Marshal(Sample{B: 2}, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"b":2}`, string(j))
+
+	j, err = oj.Marshal(Sample{hidden: hidden{A: 1}, B: 2}, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"a":1,"b":2}`, string(j))
+
+	type Pointed struct {
+		A int `json:"a,omitzero"`
+	}
+	type PtrSample struct {
+		*Pointed
+		B int `json:"b"`
+	}
+	j, err = oj.Marshal(PtrSample{B: 2}, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"b":2}`, string(j))
+
+	j, err = oj.Marshal(PtrSample{Pointed: &Pointed{}, B: 2}, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"b":2}`, string(j))
+
+	j, err = oj.Marshal(PtrSample{Pointed: &Pointed{A: 1}, B: 2}, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"a":1,"b":2}`, string(j))
+}
+
 type A interface {
 }
 
