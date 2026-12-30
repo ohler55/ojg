@@ -559,6 +559,12 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 					p.mode = afterMap
 				}
 			}
+		case lowByte:
+			// Okay if between JSON elements else error.
+			if 0 < depth {
+				return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
+			}
+			continue
 		case charErr:
 			return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
 		}

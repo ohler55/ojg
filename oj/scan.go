@@ -40,7 +40,6 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 			}
 			p.noff = -1
 			p.line = 1
-			p.OnlyOne = true
 			p.num.Conv = ojg.DefaultNumConvMethod
 			for _, a := range args {
 				switch ta := a.(type) {
@@ -58,7 +57,14 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 			defer wg.Done()
 			for {
 				if block, active := <-pchan; active {
-					p.parseBuffer(block, true)
+					if err := p.parseBuffer(block, true); err != nil {
+						if p.cb != nil {
+							p.cb(err)
+						}
+						if p.resultChan != nil {
+							p.resultChan <- err
+						}
+					}
 				} else {
 					break
 				}
@@ -72,11 +78,12 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	)
 	for {
 		block, err = sr.ReadBytes(delim)
-		if err == nil || 0 < len(block) {
-			pchan <- block
-		}
-		if err != nil {
-			if !errors.Is(err, io.EOF) {
+		if err == nil {
+			pchan <- block[:len(block)-1]
+		} else {
+			if errors.Is(err, io.EOF) {
+				pchan <- block
+			} else {
 				panic(err)
 			}
 			break

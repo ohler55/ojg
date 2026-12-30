@@ -38,10 +38,11 @@ const (
 	strOk       = 'R'
 	escU        = 'U'
 	charErr     = '.'
+	lowByte     = 'Z'
 
 	//   0123456789abcdef0123456789abcdef
 	valueMap = "" +
-		".........ab..a.................." + // 0x00
+		"ZZZZZZZZZabZZaZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"a.i..........f..ghhhhhhhhh......" + // 0x20
 		"...........................k.m.." + // 0x40
 		"......e.......c.....d......l.n.." + // 0x60

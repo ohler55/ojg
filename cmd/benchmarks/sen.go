@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"testing"
@@ -195,10 +196,10 @@ func senWriteIndent(b *testing.B) {
 }
 
 func senParseMany(b *testing.B) {
-	f := openPatientsFile()
+	f := openPatientsSenFile()
 	defer func() { _ = f.Close() }()
 
-	rc := make(chan any, 1000)
+	rc := make(chan any, 100)
 	ready := make(chan bool)
 	go func() {
 		ready <- true
@@ -211,11 +212,15 @@ func senParseMany(b *testing.B) {
 	<-ready
 	b.ResetTimer()
 
-	var p sen.Parser
+	var (
+		p   sen.Parser
+		err error
+	)
 	for n := 0; n < b.N; n++ {
 		_, _ = f.Seek(0, 0)
-		if _, err := p.ParseReader(f, rc); err != nil {
-			log.Fatalf("sen parse failed. %s\n", err)
+		if _, err = p.ParseReader(f, rc); err != nil {
+			fmt.Printf("sen parse failed. %s\n", err)
+			b.FailNow()
 		}
 	}
 	rc <- nil
@@ -225,7 +230,7 @@ func senScan(b *testing.B) {
 	f := openPatientsSenFile()
 	defer func() { _ = f.Close() }()
 
-	rc := make(chan any, 1000)
+	rc := make(chan any, 100)
 	ready := make(chan bool)
 	go func() {
 		ready <- true

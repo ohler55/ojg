@@ -397,12 +397,12 @@ func createPatsFile() {
 		data any
 	)
 	if data, err = p.ParseReader(f); err != nil {
-		log.Fatalf("Failed to parse %s. %s\n", filename, err)
+		panic(fmt.Sprintf("Failed to parse %s. %s\n", filename, err))
 	}
 	_ = f.Close()
 
 	if f, err = os.Create(patsFilename); err != nil {
-		log.Fatalf("Failed to create %s. %s\n", patsFilename, err)
+		panic(fmt.Sprintf("Failed to create %s. %s\n", patsFilename, err))
 	}
 	wr := oj.Writer{Options: ojg.Options{Indent: 0}}
 	for i := 0; i < 1000; i++ {
@@ -434,12 +434,12 @@ func createPatsSenFile() {
 		data any
 	)
 	if data, err = p.ParseReader(f); err != nil {
-		log.Fatalf("Failed to parse %s. %s\n", filename, err)
+		panic(fmt.Sprintf("Failed to parse %s. %s\n", filename, err))
 	}
 	_ = f.Close()
 
 	if f, err = os.Create(patsSenFilename); err != nil {
-		log.Fatalf("Failed to create %s. %s\n", patsSenFilename, err)
+		panic(fmt.Sprintf("Failed to create %s. %s\n", patsSenFilename, err))
 	}
 	wr := sen.Writer{Options: ojg.Options{Indent: 0}}
 	for i := 0; i < 1000; i++ {

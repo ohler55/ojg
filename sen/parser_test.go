@@ -471,6 +471,25 @@ func TestParserParseReaderCallbackAlt(t *testing.T) {
 	tt.Equal(t, `1 [2] map[x:3] true false 123`, string(results))
 }
 
+func TestParserLowByte(t *testing.T) {
+	var results []byte
+	cb := func(n any) bool {
+		if 0 < len(results) {
+			results = append(results, ' ')
+		}
+		results = append(results, fmt.Sprintf("%v", n)...)
+		return false
+	}
+	var p sen.Parser
+	v, err := p.ParseReader(strings.NewReader("[1]\x1e[2]\x1e[3]"), cb)
+	tt.Nil(t, err)
+	tt.Nil(t, v)
+	tt.Equal(t, `[1] [2] [3]`, string(results))
+
+	_, err = p.ParseReader(strings.NewReader("[1 \x1e 2]"), cb)
+	tt.NotNil(t, err)
+}
+
 func TestParseBadArg(t *testing.T) {
 	var p sen.Parser
 	_, err := p.Parse([]byte(callbackSEN), "bad")

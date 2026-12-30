@@ -46,10 +46,11 @@ const (
 	cskipNewline  = 'F'
 	commentEnd    = 'L'
 	charErr       = '.'
+	lowByte       = 'Z'
 
 	//   0123456789abcdef0123456789abcdef
 	valueMap = "" +
-		".........ab..a.................." + // 0x00
+		"ZZZZZZZZZabZZaZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"a.i.jjji.pjeafjcghhhhhhhhh..j.jj" + // 0x20
 		"jjjjjjjjjjjjjjjjjjjjjjjjjjjk.mjj" + // 0x40
 		".jjjjjjjjjjjjjjjjjjjjjjjjjjljnj." + // 0x60

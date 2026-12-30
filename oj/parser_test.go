@@ -415,6 +415,26 @@ func TestNumberReset(t *testing.T) {
 	tt.Nil(t, err)
 }
 
+func TestParserLowByte(t *testing.T) {
+	var results []byte
+	cb := func(n any) bool {
+		if 0 < len(results) {
+			results = append(results, ' ')
+		}
+		results = append(results, fmt.Sprintf("%v", n)...)
+		return false
+	}
+	var p oj.Parser
+	v, err := p.ParseReader(strings.NewReader("[1]\x1e[2]\x1e[3]"), cb)
+	tt.Nil(t, err)
+	tt.Nil(t, v)
+	tt.Equal(t, `[1] [2] [3]`, string(results))
+
+	var p2 oj.Parser
+	_, err = p2.ParseReader(strings.NewReader("[\x1e 1]"), cb)
+	tt.NotNil(t, err)
+}
+
 func TestParseBadArg(t *testing.T) {
 	var p oj.Parser
 	_, err := p.Parse([]byte(callbackJSON), "bad")

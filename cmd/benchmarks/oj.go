@@ -237,7 +237,7 @@ func ojParseMany(b *testing.B) {
 	f := openPatientsFile()
 	defer func() { _ = f.Close() }()
 
-	rc := make(chan any, 1000)
+	rc := make(chan any, 100)
 	ready := make(chan bool)
 	go func() {
 		ready <- true
@@ -254,7 +254,8 @@ func ojParseMany(b *testing.B) {
 	for n := 0; n < b.N; n++ {
 		_, _ = f.Seek(0, 0)
 		if _, err := p.ParseReader(f, rc); err != nil {
-			log.Fatalf("oj parse failed. %s\n", err)
+			fmt.Printf("oj parse failed. %s\n", err)
+			b.FailNow()
 		}
 	}
 	rc <- nil
@@ -264,7 +265,7 @@ func ojScan(b *testing.B) {
 	f := openPatientsFile()
 	defer func() { _ = f.Close() }()
 
-	rc := make(chan any, 1000)
+	rc := make(chan any, 100)
 	ready := make(chan bool)
 	go func() {
 		ready <- true
