@@ -1693,6 +1693,61 @@ func TestWildcardReflectedMap(t *testing.T) {
 	tt.Equal(t, "{p: {x: 7} q: {x: 5}}", pretty.SEN(data))
 }
 
+func TestFilterReflectedMap(t *testing.T) {
+	type key string
+	type object map[string]any
+	type item struct{ X int }
+	for i, d := range []struct {
+		path   string
+		data   any
+		expect string
+		first  string
+		locs   string
+	}{
+		{path: "$[?(@ > 1)]", data: map[string]int{"c": 3, "a": 1, "b": 2},
+			expect: "[2 3]", first: "2", locs: "[$.b $.c]"},
+		{path: "$[?(@ > 1)]", data: &map[key]int{"c": 3, "a": 1, "b": 2},
+			expect: "[2 3]", first: "2", locs: "[$.b $.c]"},
+		{path: "$[?(@.x > 1)].x", data: map[string]map[string]int{"p": {"x": 1}, "q": {"x": 2}, "r": nil},
+			expect: "[2]", first: "2", locs: "[$.q.x]"},
+		{path: "$[?(@.x > 1)].x", data: object{"p": object{"x": 1}, "q": object{"x": 2}, "r": nil},
+			expect: "[2]", first: "2", locs: "[$.q.x]"},
+		{path: "$[?(@.x > 1)].x", data: map[string]item{"p": {X: 1}, "q": {X: 2}},
+			expect: "[2]", first: "2", locs: "[$.q.x]"},
+		{path: "$[?(@.x > 1)].x", data: map[string]*item{"p": {X: 1}, "q": {X: 2}, "r": nil},
+			expect: "[2]", first: "2", locs: "[$.q.x]"},
+		{path: "$..[?(@ > 1)]", data: map[string]any{"a": map[string]int{"p": 1, "q": 2}},
+			expect: "[2]", first: "2", locs: "[$.a.q]"},
+		{path: "$[?(@ > 1),'a']", data: map[string]int{"a": 1, "b": 2},
+			expect: "[2 1]", first: "2", locs: "[$.b $.a]"},
+		{path: "$[?(@ > 5)]", data: map[string]int{"a": 1, "b": 2}, expect: "[]", first: "null", locs: "[]"},
+		{path: "$[?(@ > 1)]", data: map[string]int{}, expect: "[]", first: "null", locs: "[]"},
+		{path: "$[?(@ > 1)]", data: (*map[string]int)(nil), expect: "[]", first: "null", locs: "[]"},
+		{path: "$[?(@ > 1)]", data: item{X: 2}, expect: "[]", first: "null", locs: "[]"},
+	} {
+		x := jp.MustParseString(d.path)
+		tt.Equal(t, d.expect, pretty.SEN(x.Get(d.data)), i, ": Get ", d.path)
+		tt.Equal(t, d.first, pretty.SEN(x.First(d.data)), i, ": First ", d.path)
+		tt.Equal(t, d.first != "null", x.Has(d.data), i, ": Has ", d.path)
+		locs := []any{}
+		for _, loc := range x.Locate(d.data, 0) {
+			locs = append(locs, loc.String())
+		}
+		tt.Equal(t, d.locs, pretty.SEN(locs), i, ": Locate ", d.path)
+	}
+	x := jp.MustParseString("$[?(@.x > 1)].x")
+	data := map[string]map[string]int{"p": {"x": 1}, "q": {"x": 2}, "r": {"x": 3}}
+	tt.Nil(t, x.SetOne(data, 4))
+	tt.Equal(t, "{p: {x: 1} q: {x: 4} r: {x: 3}}", pretty.SEN(data))
+	tt.Nil(t, x.Set(data, 5))
+	tt.Equal(t, "{p: {x: 1} q: {x: 5} r: {x: 5}}", pretty.SEN(data))
+	x.MustModify(data, func(any) (any, bool) { return 6, true })
+	tt.Equal(t, "{p: {x: 1} q: {x: 6} r: {x: 6}}", pretty.SEN(data))
+	objects := map[string]map[string]any{"p": {"x": 1}, "q": {"x": 2}}
+	tt.Nil(t, x.Del(objects))
+	tt.Equal(t, "{p: {x: 1} q: {}}", pretty.SEN(objects))
+}
+
 func BenchmarkGetReflectedSlice(b *testing.B) {
 	data := make([]int, 1024)
 	x := jp.MustParseString("[:]")
