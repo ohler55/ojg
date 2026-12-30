@@ -16,8 +16,10 @@ import (
 )
 
 func TestScanCallback(t *testing.T) {
-	var results []byte
-	var wg sync.WaitGroup
+	var (
+		results []byte
+		wg      sync.WaitGroup
+	)
 	wg.Add(3)
 	cb := func(n any) {
 		if 0 < len(results) {
@@ -26,7 +28,7 @@ func TestScanCallback(t *testing.T) {
 		results = append(results, fmt.Sprintf("%v", n)...)
 		wg.Done()
 	}
-	sen.Scan(strings.NewReader("[1]\x1e[2]\x1e[3]"), 1, '\x1e', cb, ojg.NumConvString)
+	sen.Scan(strings.NewReader("[1]\x1e[2]\x1e[3]"), 0, '\x1e', cb, ojg.NumConvString)
 	wg.Wait()
 	tt.Equal(t, "[1] [2] [3]", string(results))
 }
@@ -34,14 +36,17 @@ func TestScanCallback(t *testing.T) {
 func TestScanOverMax(t *testing.T) {
 	var (
 		results []byte
+		mu      sync.Mutex
 		wg      sync.WaitGroup
 	)
 	wg.Add(3)
 	cb := func(n any) bool {
+		mu.Lock()
 		if 0 < len(results) {
 			results = append(results, ' ')
 		}
 		results = append(results, fmt.Sprintf("%v", n)...)
+		mu.Unlock()
 		wg.Done()
 
 		return true

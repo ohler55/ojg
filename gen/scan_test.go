@@ -26,7 +26,7 @@ func TestScanCallback(t *testing.T) {
 		results = append(results, fmt.Sprintf("%v", n)...)
 		wg.Done()
 	}
-	gen.Scan(strings.NewReader("[1]\x1e[2]\x1e[3]"), 1, '\x1e', cb, ojg.NumConvString)
+	gen.Scan(strings.NewReader("[1]\x1e[2]\x1e[3]"), 0, '\x1e', cb, ojg.NumConvString)
 	wg.Wait()
 	tt.Equal(t, "[1] [2] [3]", string(results))
 }

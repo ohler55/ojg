@@ -21,7 +21,10 @@ const maxParsers = 20
 func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	sr := bufio.NewReader(r)
 	pchan := make(chan []byte, 100)
-	if maxParsers < parserCount {
+	switch {
+	case parserCount == 0:
+		parserCount = 1
+	case maxParsers < parserCount:
 		parserCount = maxParsers
 	}
 	for _, a := range args {
@@ -34,6 +37,7 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	}
 	var wg sync.WaitGroup
 	for i := uint(0); i < parserCount; i++ {
+		wg.Add(1)
 		go func() {
 			p := &Parser{
 				stack:  make([]any, 0, stackInitSize),
@@ -56,7 +60,6 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 					p.num.Conv = ta
 				}
 			}
-			wg.Add(1)
 			defer wg.Done()
 			for {
 				if block, active := <-pchan; active {
@@ -99,6 +102,7 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 			if errors.Is(err, io.EOF) {
 				pchan <- block
 			} else {
+				close(pchan)
 				panic(err)
 			}
 			break

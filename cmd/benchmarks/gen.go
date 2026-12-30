@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/ohler55/ojg/gen"
-	"github.com/ohler55/ojg/sen"
 )
 
 func genParse(b *testing.B) {
@@ -140,7 +139,7 @@ func genScan(b *testing.B) {
 
 	for n := 0; n < b.N; n++ {
 		_, _ = f.Seek(0, 0)
-		sen.Scan(f, 3, '\n', rc)
+		gen.Scan(f, 3, '\n', rc)
 	}
 	rc <- nil
 }
