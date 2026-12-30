@@ -11,7 +11,6 @@ import (
 	"unsafe"
 
 	"github.com/ohler55/ojg"
-	"github.com/ohler55/ojg/internal/omitzero"
 )
 
 const (
@@ -145,17 +144,20 @@ func buildTagFields(rt reflect.Type, nested, omitEmpty bool) (fa []*finfo) {
 			}
 			fi := newFinfo(&f, key, fx)
 			if omitZero {
-				z := omitzero.Checker(f.Type)
-				wrap := func(vf valFunc) valFunc {
-					return func(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
-						if z(rv.FieldByIndex(fi.index)) {
-							return nil, nilValue, true
-						}
-						return vf(fi, rv, addr)
+				at, of := ojg.ZeroFuncs(f.Type)
+				value, ivalue := fi.value, fi.ivalue
+				fi.value = func(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+					if at(unsafe.Pointer(addr + fi.offset)) {
+						return nil, nilValue, true
 					}
+					return value(fi, rv, addr)
 				}
-				fi.value = wrap(fi.value)
-				fi.ivalue = wrap(fi.ivalue)
+				fi.ivalue = func(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+					if of(rv.FieldByIndex(fi.index)) {
+						return nil, nilValue, true
+					}
+					return ivalue(fi, rv, addr)
+				}
 			}
 			fa = append(fa, fi)
 		}

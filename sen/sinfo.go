@@ -10,7 +10,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/ohler55/ojg/internal/omitzero"
+	"github.com/ohler55/ojg"
 )
 
 const (
@@ -143,17 +143,20 @@ func buildTagFields(rt reflect.Type, out, pretty, embedded, omitEmpty bool) (fa 
 			}
 			fi := newFinfo(&f, key, omit, asString, pretty, embedded, omitEmpty)
 			if omitZero {
-				z := omitzero.Checker(f.Type)
-				wrap := func(af appendFunc) appendFunc {
-					return func(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
-						if z(rv.FieldByIndex(fi.index)) {
-							return buf, nil, aSkip
-						}
-						return af(fi, buf, rv, addr, safe)
+				at, of := ojg.ZeroFuncs(f.Type)
+				af, iaf := fi.Append, fi.iAppend
+				fi.Append = func(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
+					if at(unsafe.Pointer(addr + fi.offset)) {
+						return buf, nil, aSkip
 					}
+					return af(fi, buf, rv, addr, safe)
 				}
-				fi.Append = wrap(fi.Append)
-				fi.iAppend = wrap(fi.iAppend)
+				fi.iAppend = func(fi *finfo, buf []byte, rv reflect.Value, addr uintptr, safe bool) ([]byte, any, appendStatus) {
+					if of(rv.FieldByIndex(fi.index)) {
+						return buf, nil, aSkip
+					}
+					return iaf(fi, buf, rv, addr, safe)
+				}
 			}
 			fa = append(fa, fi)
 		}

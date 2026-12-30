@@ -1405,10 +1405,86 @@ func TestWriteStructOmitZeroIsZero(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Equal(t, `{"n":3}`, string(j))
 
-	sample.I = (*ozPointer)(nil)
 	j, err = oj.Marshal(sample, ojg.GoOptions)
 	tt.Nil(t, err)
 	tt.Equal(t, `{"n":3}`, string(j))
+
+	sample.I = (*ozPointer)(nil)
+	sample.PP = nil
+	j, err = oj.Marshal(sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3}`, string(j))
+	j, err = oj.Marshal(&sample, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"n":3}`, string(j))
+}
+
+func TestWriteStructOmitZeroKinds(t *testing.T) {
+	type Inner struct {
+		S string
+		L []int
+		I any
+		P *int
+		F [2]float64
+	}
+	type Sample struct {
+		B  bool           `json:"b,omitzero"`
+		F  float64        `json:"f,omitzero"`
+		S  string         `json:"s,omitzero"`
+		M  map[string]int `json:"m,omitzero"`
+		I  any            `json:"i,omitzero"`
+		P  *int           `json:"p,omitzero"`
+		AS [2]string      `json:"as,omitzero"`
+		AI [1]Inner       `json:"ai,omitzero"`
+		U  struct{}       `json:"u,omitzero"`
+		X  Inner          `json:"x,omitzero"`
+	}
+	n := 0
+	for _, d := range []struct {
+		set    func(s *Sample)
+		expect string
+	}{
+		{set: func(s *Sample) {}, expect: `{}`},
+		{set: func(s *Sample) { s.S = "abc"[:0]; s.AS[1] = "abc"[:0]; s.X.S = "abc"[:0] }, expect: `{}`},
+		{set: func(s *Sample) { s.B = true }, expect: `{"b":true}`},
+		{set: func(s *Sample) { s.F = 0.5 }, expect: `{"f":0.5}`},
+		{set: func(s *Sample) { s.S = "x" }, expect: `{"s":"x"}`},
+		{set: func(s *Sample) { s.M = map[string]int{} }, expect: `{"m":{}}`},
+		{set: func(s *Sample) { s.I = 0 }, expect: `{"i":0}`},
+		{set: func(s *Sample) { s.P = &n }, expect: `{"p":0}`},
+		{set: func(s *Sample) { s.AS[1] = "x" }, expect: `{"as":["","x"]}`},
+		{set: func(s *Sample) { s.AI[0].F[1] = 1 }, expect: `{"ai":[{"F":[0,1],"I":null,"L":[],"P":null,"S":""}]}`},
+		{set: func(s *Sample) { s.X.I = 1 }, expect: `{"x":{"F":[0,0],"I":1,"L":[],"P":null,"S":""}}`},
+	} {
+		var sample Sample
+		d.set(&sample)
+		j, err := oj.Marshal(sample, ojg.GoOptions)
+		tt.Nil(t, err)
+		tt.Equal(t, d.expect, string(j), "by value")
+		j, err = oj.Marshal(&sample, ojg.GoOptions)
+		tt.Nil(t, err)
+		tt.Equal(t, d.expect, string(j), "by pointer")
+	}
+	// A negative zero is zero but has a bit set.
+	neg := math.Copysign(0, -1)
+	type Negative struct {
+		F32 float32       `json:"f32,omitzero"`
+		F64 float64       `json:"f64,omitzero"`
+		C64 complex64     `json:"c64,omitzero"`
+		C   complex128    `json:"c,omitzero"`
+		A   [2]float64    `json:"a,omitzero"`
+		AC  [1]complex128 `json:"ac,omitzero"`
+	}
+	j, err := oj.Marshal(&Negative{
+		F32: float32(neg),
+		F64: neg,
+		C64: complex(float32(neg), 0),
+		C:   complex(0, neg),
+		A:   [2]float64{0, neg},
+		AC:  [1]complex128{complex(neg, neg)},
+	}, ojg.GoOptions)
+	tt.Nil(t, err)
+	tt.Equal(t, `{}`, string(j))
 }
 
 func TestWriteStructOmitZeroEmbedded(t *testing.T) {
