@@ -10,22 +10,22 @@ func (n String) String() string {
 	return `"` + string(n) + `"`
 }
 
-// Alter returns the backing float64 value of the Node.
+// Alter returns the backing string value of the Node.
 func (n String) Alter() any {
 	return string(n)
 }
 
-// Simplify returns the backing float64 value of the Node.
+// Simplify returns the backing string value of the Node.
 func (n String) Simplify() any {
 	return string(n)
 }
 
-// Dup returns the backing float64 value of the Node.
+// Dup returns itself.
 func (n String) Dup() Node {
 	return n
 }
 
-// Empty returns false if the string has no characters and true otherwise.
+// Empty returns true if the string has no characters and false otherwise.
 func (n String) Empty() bool {
 	return len(string(n)) == 0
 }
