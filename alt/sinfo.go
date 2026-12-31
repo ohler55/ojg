@@ -121,6 +121,7 @@ func buildTagFields(rt reflect.Type, nested, omitEmpty bool) (fa []*finfo) {
 				}
 			}
 		} else {
+			omitZero := false
 			key := f.Name
 			if tag, ok := f.Tag.Lookup("json"); ok && 0 < len(tag) {
 				parts := strings.Split(tag, ",")
@@ -134,12 +135,31 @@ func buildTagFields(rt reflect.Type, nested, omitEmpty bool) (fa []*finfo) {
 					switch p {
 					case "omitempty":
 						fx |= omitMask
+					case "omitzero":
+						omitZero = true
 					case "string":
 						fx |= strMask
 					}
 				}
 			}
-			fa = append(fa, newFinfo(&f, key, fx))
+			fi := newFinfo(&f, key, fx)
+			if omitZero {
+				at, of := ojg.ZeroFuncs(f.Type)
+				value, ivalue := fi.value, fi.ivalue
+				fi.value = func(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+					if at(unsafe.Pointer(addr + fi.offset)) {
+						return nil, nilValue, true
+					}
+					return value(fi, rv, addr)
+				}
+				fi.ivalue = func(fi *finfo, rv reflect.Value, addr uintptr) (any, reflect.Value, bool) {
+					if of(rv.FieldByIndex(fi.index)) {
+						return nil, nilValue, true
+					}
+					return ivalue(fi, rv, addr)
+				}
+			}
+			fa = append(fa, fi)
 		}
 	}
 	return

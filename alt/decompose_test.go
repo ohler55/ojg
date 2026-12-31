@@ -50,6 +50,27 @@ func (s *silly) Simplify() any {
 	return map[string]any{"type": "silly", "val": s.val}
 }
 
+func TestDecomposeOmitZero(t *testing.T) {
+	type Sample struct {
+		H time.Time `json:"h,omitzero"`
+		A [2]int    `json:"a,omitzero"`
+		N int       `json:"n"`
+	}
+	sample := Sample{N: 3}
+	v := alt.Decompose(&sample, &ojg.Options{UseTags: true})
+	tt.Equal(t, map[string]any{"n": int64(3)}, v)
+
+	sample.A[1] = 1
+	v = alt.Decompose(sample, &ojg.Options{UseTags: true})
+	tt.Equal(t, map[string]any{"a": []any{int64(0), int64(1)}, "n": int64(3)}, v)
+	v = alt.Decompose(&sample, &ojg.Options{UseTags: true})
+	tt.Equal(t, map[string]any{"a": []any{int64(0), int64(1)}, "n": int64(3)}, v)
+
+	sample.A = [2]int{}
+	v = alt.Alter(sample, &ojg.Options{UseTags: true})
+	tt.Equal(t, map[string]any{"n": int64(3)}, v)
+}
+
 func TestDecomposeNumbers(t *testing.T) {
 	a := []any{int8(-8), int16(-16), int32(-32), uint(0), uint8(8), uint16(16), uint32(32), uint64(64), float32(3.2)}
 	v := alt.Dup(a)
