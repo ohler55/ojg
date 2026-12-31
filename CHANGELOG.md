@@ -14,6 +14,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   `\f` to be used without issue.
 - Benchmarks have been updated.
 ### Fixed
+- JSONPath `length()` counts elements in typed Go slices and arrays
+  and entries in typed maps.
 - jp.Expr.Walk applies the selector after a descendant segment at the
   current node as well as deeper descendants, so `$..*` no longer
   skips children of the root.
