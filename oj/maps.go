@@ -39,6 +39,7 @@ const (
 	escU        = 'U'
 	charErr     = '.'
 	lowByte     = 'Z'
+	numLow      = 'Y'
 
 	//   0123456789abcdef0123456789abcdef
 	valueMap = "" +
@@ -142,7 +143,7 @@ const (
 		"................................" //   0xe0
 	//   0123456789abcdef0123456789abcdef
 	zeroMap = "" +
-		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
+		"YYYYYYYYYrsYYrYYYYYYYYYYYYYYYYYY" + // 0x00
 		"r...........u.t................." + // 0x20
 		".....w.......................m.." + // 0x40
 		".....w.......................n.." + // 0x60
@@ -152,7 +153,7 @@ const (
 		"................................n" //  0xe0
 	//   0123456789abcdef0123456789abcdef
 	digitMap = "" +
-		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
+		"YYYYYYYYYrsYYrYYYYYYYYYYYYYYYYYY" + // 0x00
 		"r...........u.t.NNNNNNNNNN......" + // 0x20
 		".....w.......................m.." + // 0x40
 		".....w.......................n.." + // 0x60
@@ -172,7 +173,7 @@ const (
 		"................................" //   0xe0
 	//   0123456789abcdef0123456789abcdef
 	fracMap = "" +
-		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
+		"YYYYYYYYYrsYYrYYYYYYYYYYYYYYYYYY" + // 0x00
 		"r...........u...vvvvvvvvvv......" + // 0x20
 		".....w.......................m.." + // 0x40
 		".....w.......................n.." + // 0x60
@@ -202,7 +203,7 @@ const (
 		"................................" //   0xe0
 	//   0123456789abcdef0123456789abcdef
 	expMap = "" +
-		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
+		"YYYYYYYYYrsYYrYYYYYYYYYYYYYYYYYY" + // 0x00
 		"r...........u...yyyyyyyyyy......" + // 0x20
 		".............................m.." + // 0x40
 		".............................n.." + // 0x60

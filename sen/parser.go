@@ -446,6 +446,12 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 			if err = p.add(p.num.AsNum(), off); err != nil {
 				return
 			}
+		case numLow:
+			// Ends a number that is not in an array or object else error.
+			if 0 < depth {
+				return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
+			}
+			_ = p.add(p.num.AsNum(), off) // only fails in an object
 		case strSlash:
 			p.mode = escMap
 			continue

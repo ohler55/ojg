@@ -282,6 +282,12 @@ func (p *Validator) validateBuffer(buf []byte, last bool) error {
 			p.mode = digitMap
 		case numSpc:
 			p.mode = afterMap
+		case numLow:
+			// Ends a number that is not in an array or object else error.
+			if 0 < depth {
+				return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
+			}
+			p.mode = afterMap
 		case numNewline:
 			p.line++
 			p.noff = off

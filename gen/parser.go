@@ -480,6 +480,13 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 		case numSpc:
 			p.add(p.num.AsNode())
 			p.mode = afterMap
+		case numLow:
+			// Ends a number that is not in an array or object else error.
+			if 0 < depth {
+				return p.byteError(off, p.mode, b, bytes.Runes(buf[off:])[0])
+			}
+			p.add(p.num.AsNode())
+			p.mode = afterMap
 		case numNewline:
 			p.add(p.num.AsNode())
 			p.line++

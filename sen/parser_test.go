@@ -490,6 +490,28 @@ func TestParserLowByte(t *testing.T) {
 	tt.NotNil(t, err)
 }
 
+func TestParserLowByteNumber(t *testing.T) {
+	for src, expect := range map[string]string{
+		"1\x1e2\x1e3":    "[1 2 3]",
+		"0\x1e5":         "[0 5]",
+		"1.5\x1e25":      "[1.5 25]",
+		"1e2\x1e3\x1e":   "[100 3]",
+		"-7\f\n8\x00[9]": "[-7 8 [9]]",
+	} {
+		results := []any{}
+		var p sen.Parser
+		_, err := p.Parse([]byte(src), func(n any) { results = append(results, n) })
+		tt.Nil(t, err, src)
+		tt.Equal(t, expect, fmt.Sprintf("%v", results), src)
+
+		_, err = p.Parse([]byte("[" + src + "]"))
+		tt.NotNil(t, err, src)
+	}
+	var p sen.Parser
+	_, err := p.Parse([]byte("1\x1e2"))
+	tt.NotNil(t, err)
+}
+
 func TestParseBadArg(t *testing.T) {
 	var p sen.Parser
 	_, err := p.Parse([]byte(callbackSEN), "bad")
