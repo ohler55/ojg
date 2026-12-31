@@ -5,6 +5,7 @@ package ojg_test
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/ohler55/ojg"
 	"github.com/ohler55/ojg/sen"
@@ -86,6 +87,34 @@ func TestStringSENLoneSignRoundTrip(t *testing.T) {
 func TestKeyString(t *testing.T) {
 	tt.Equal(t, "quux", ojg.KeyString(reflect.ValueOf("quux")))
 	tt.Equal(t, "123", ojg.KeyString(reflect.ValueOf(123)))
+}
+
+type textKey string
+
+func (k textKey) MarshalText() ([]byte, error) {
+	return []byte("text " + string(k)), nil
+}
+
+func TestKeyStringTextMarshaler(t *testing.T) {
+	when := time.Date(2026, time.January, 2, 3, 4, 5, 6, time.UTC)
+	tt.Equal(t, "2026-01-02T03:04:05.000000006Z", ojg.KeyString(reflect.ValueOf(when)))
+	tt.Equal(t, "2026-01-02T03:04:05.000000006Z", ojg.KeyString(reflect.ValueOf(&when)))
+	tt.Equal(t, "<nil>", ojg.KeyString(reflect.ValueOf((*time.Time)(nil))))
+
+	// The key type can be an interface.
+	for key, expect := range map[any]string{
+		when:              "2026-01-02T03:04:05.000000006Z",
+		(*time.Time)(nil): "<nil>",
+		textKey("abc"):    "abc",
+	} {
+		for _, kv := range reflect.ValueOf(map[any]bool{key: true}).MapKeys() {
+			tt.Equal(t, expect, ojg.KeyString(kv))
+		}
+	}
+
+	// MarshalText only supports years up to 9999.
+	when = time.Date(10000, time.January, 2, 3, 4, 5, 0, time.UTC)
+	tt.Equal(t, "10000-01-02 03:04:05 +0000 UTC", ojg.KeyString(reflect.ValueOf(when)))
 }
 
 func TestStringSENKey(t *testing.T) {

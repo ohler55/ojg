@@ -3,6 +3,7 @@
 package ojg
 
 import (
+	"encoding"
 	"fmt"
 	"reflect"
 	"unicode/utf8"
@@ -235,11 +236,23 @@ func appendSENString(buf []byte, s string, htmlSafe bool, key bool) []byte {
 }
 
 // KeyString returns the string form of a reflect map key. Keys that are not
-// strings are formatted with the fmt package the same way alt.reflectMap
-// formats them.
+// strings but are an encoding.TextMarshaler, such as a time.Time, use the
+// marshaled text like encoding/json does. That is also what alt.Recompose
+// reads. All others, as well as a key that can not be marshaled, are formatted
+// with the fmt package.
 func KeyString(kv reflect.Value) string {
 	if kv.Kind() == reflect.String {
 		return kv.String()
 	}
-	return fmt.Sprint(kv.Interface())
+	key := kv.Interface()
+	if m, ok := key.(encoding.TextMarshaler); ok {
+		// The key type can be an interface, so look at the key itself.
+		rv := reflect.ValueOf(key)
+		if rv.Kind() != reflect.String && (rv.Kind() != reflect.Pointer || !rv.IsNil()) {
+			if text, err := m.MarshalText(); err == nil {
+				return string(text)
+			}
+		}
+	}
+	return fmt.Sprint(key)
 }
