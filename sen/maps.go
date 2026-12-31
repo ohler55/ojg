@@ -46,10 +46,11 @@ const (
 	cskipNewline  = 'F'
 	commentEnd    = 'L'
 	charErr       = '.'
+	lowByte       = 'Z'
 
 	//   0123456789abcdef0123456789abcdef
 	valueMap = "" +
-		".........ab..a.................." + // 0x00
+		"ZZZZZZZZZabZZaZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"a.i.jjji.pjeafjcghhhhhhhhh..j.jj" + // 0x20
 		"jjjjjjjjjjjjjjjjjjjjjjjjjjjk.mjj" + // 0x40
 		".jjjjjjjjjjjjjjjjjjjjjjjjjjljnj." + // 0x60
@@ -89,7 +90,7 @@ const (
 		"................................" //   0xe0
 	//   0123456789abcdef0123456789abcdef
 	zeroMap = "" +
-		".........rs..r.................." + // 0x00
+		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"r........p..r.tc................" + // 0x20
 		".....w.....................k.m.." + // 0x40
 		".....w.....................l.n.." + // 0x60
@@ -99,7 +100,7 @@ const (
 		"................................n" //  0xe0
 	//   0123456789abcdef0123456789abcdef
 	digitMap = "" +
-		".........rs..r.................." + // 0x00
+		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"r........p..r.tcNNNNNNNNNN......" + // 0x20
 		".....w.....................k.m.." + // 0x40
 		".....w.....................l.n.." + // 0x60
@@ -119,7 +120,7 @@ const (
 		"................................" //   0xe0
 	//   0123456789abcdef0123456789abcdef
 	fracMap = "" +
-		".........rs..r.................." + // 0x00
+		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"r........p..r..cvvvvvvvvvv......" + // 0x20
 		".....w.....................k.m.." + // 0x40
 		".....w.....................l.n.." + // 0x60
@@ -149,7 +150,7 @@ const (
 		"................................" //   0xe0
 	//   0123456789abcdef0123456789abcdef
 	expMap = "" +
-		".........rs..r.................." + // 0x00
+		"ZZZZZZZZZrsZZrZZZZZZZZZZZZZZZZZZ" + // 0x00
 		"r........p..r..cyyyyyyyyyy......" + // 0x20
 		"...........................k.m.." + // 0x40
 		"...........................l.n.." + // 0x60

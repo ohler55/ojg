@@ -488,6 +488,12 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			t.mode = ccommentMap
 		case ccommentEnd:
 			t.mode = ccommentEndMap
+		case lowByte:
+			// Okay if between JSON elements else error.
+			if 0 < depth {
+				t.byteError(off, t.mode, b)
+			}
+			continue
 		case charErr, openParen, closeParen, valPlus:
 			// Only the Parser reads function calls and joins strings.
 			t.byteError(off, t.mode, b)

@@ -4,15 +4,37 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 The structure and content of this file follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [1.29.0] - unreleased
+### Added
+- Scan functions have been added that are roughly 5 or 6 times faster
+  than encoding/json parsing for larger delimited files.
+### Changed
+- When parsing a file any control characters between JSON or SEN
+  documents are ignored. This allow block separators such as `\x1e` or
+  `\f` to be used without issue.
+- Benchmarks have been updated.
 ### Fixed
-- jp.Expr.Walk applies the selector after a descendant segment at the current node as well as deeper descendants, so `$..*` no longer skips children of the root.
-- The string form of a JSONPath filter keeps the parentheses around a negated operand so that `(!@.a) == false` is no longer written as `!@.a == false`.
-- alt.Decompose, alt.Alter, alt.Recompose, and ojg.Convert no longer change the value of a float32 such as 1000000 to 999999.9827968.
-- pretty writes a float32 field such as 19.99 of a struct passed by value as 19.99 and not 19.989999771118164.
-- `alt.Float` and `alt.String` convert a `json.Number`, the type the parser uses for a number that is too large or too precise.
-- JSONPath ModifyOne and RemoveOne change the first match and not the last when a wildcard, slice, or union is followed by more of the path.
-- A JSONPath filter matches the values of a map that is not a `map[string]any`, such as `map[string]int`, in Get, First, Has, Locate, Set, Del, and Modify.
+- jp.Expr.Walk applies the selector after a descendant segment at the
+  current node as well as deeper descendants, so `$..*` no longer
+  skips children of the root.
+- The string form of a JSONPath filter keeps the parentheses around a
+  negated operand so that `(!@.a) == false` is no longer written as
+  `!@.a == false`.
+- alt.Decompose, alt.Alter, alt.Recompose, and ojg.Convert no longer
+  change the value of a float32 such as 1000000 to 999999.9827968.
+- pretty writes a float32 field such as 19.99 of a struct passed by
+  value as 19.99 and not 19.989999771118164.
+- `alt.Float` and `alt.String` convert a `json.Number`, the type the
+  parser uses for a number that is too large or too precise.
+- JSONPath ModifyOne and RemoveOne change the first match and not the
+  last when a wildcard, slice, or union is followed by more of the
+  path.
+- A JSONPath filter matches the values of a map that is not a
+  `map[string]any`, such as `map[string]int`, in Get, First, Has,
+  Locate, Set, Del, and Modify.
+- With `UseTags`, oj, sen, pretty, alt.Decompose, and alt.Alter honor
+  the `omitzero` struct tag option in the same cases as
+  encoding/json.ñ
 
 ## [1.28.10] - 2026-11-24
 ### Added

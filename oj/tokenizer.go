@@ -485,6 +485,12 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) error {
 					t.mode = afterMap
 				}
 			}
+		case lowByte:
+			// Okay if between JSON elements else error.
+			if 0 < depth {
+				return t.byteError(off, t.mode, b, bytes.Runes(buf[off:])[0])
+			}
+			continue
 		case charErr:
 			return t.byteError(off, t.mode, b, bytes.Runes(buf[off:])[0])
 		}

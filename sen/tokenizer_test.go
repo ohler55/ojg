@@ -155,6 +155,16 @@ func TestTokenizerLoadMany(t *testing.T) {
 	}
 }
 
+func TestTokenizerDelim(t *testing.T) {
+	h := oj.ZeroHandler{}
+	toker := sen.Tokenizer{}
+	err := toker.Load(strings.NewReader("1\x1e2\x1e3"), &h)
+	tt.Nil(t, err)
+
+	err = toker.Load(strings.NewReader("[\x1e1,\x1e2]"), &h)
+	tt.NotNil(t, err)
+}
+
 func TestTokenizerLoadErrorPosition(t *testing.T) {
 	// The read buffer is 4096 bytes. The column of an error must also count
 	// the bytes of earlier reads, as Parse does.

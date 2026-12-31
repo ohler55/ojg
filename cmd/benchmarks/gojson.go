@@ -108,6 +108,39 @@ func goParseChan(b *testing.B) {
 	rc <- nil
 }
 
+func goParseMany(b *testing.B) {
+	f := openPatientsFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan interface{}, 1000)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		for {
+			if v := <-rc; v == nil {
+				break
+			}
+		}
+	}()
+	<-ready
+
+	b.ResetTimer()
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		dec := json.NewDecoder(f)
+		for {
+			var data any
+			if err := dec.Decode(&data); err == io.EOF {
+				break
+			} else if err != nil {
+				log.Fatalf("go json decode failed. %s\n", err)
+			}
+			rc <- data
+		}
+	}
+	rc <- nil
+}
+
 func goValidate(b *testing.B) {
 	sample, _ := os.ReadFile(filename)
 	b.ResetTimer()
