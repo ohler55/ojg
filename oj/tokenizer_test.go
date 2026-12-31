@@ -144,6 +144,16 @@ func TestTokenizerLoadEOF(t *testing.T) {
 	tt.NotNil(t, err)
 }
 
+func TestTokenizerDelim(t *testing.T) {
+	h := oj.ZeroHandler{}
+	toker := oj.Tokenizer{}
+	err := toker.Load(strings.NewReader("1\x1e2\x1e3"), &h)
+	tt.Nil(t, err)
+
+	err = toker.Load(strings.NewReader("[\x1e1,\x1e2]"), &h)
+	tt.NotNil(t, err)
+}
+
 func TestTokenizerLoadMany(t *testing.T) {
 	h := oj.ZeroHandler{}
 	for i, s := range []string{

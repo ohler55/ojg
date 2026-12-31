@@ -191,6 +191,14 @@ func TestValidatorValidateReaderBasic(t *testing.T) {
 	tt.Nil(t, err)
 }
 
+func TestValidatorValidateDelim(t *testing.T) {
+	err := oj.ValidateReader(strings.NewReader("1\x1e2\x1e3"))
+	tt.Nil(t, err)
+
+	err = oj.ValidateReader(strings.NewReader("[\x1e1,\x1e2]"))
+	tt.NotNil(t, err)
+}
+
 func TestValidatorValidateResuse(t *testing.T) {
 	var v oj.Validator
 	err := v.Validate([]byte("[true,[false,[null],123],456]"))

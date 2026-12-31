@@ -1,7 +1,13 @@
 
-- make simplify uint consistent
- - option for large uint to either float64 or string
- - update parsers
+- Scan delimited files
+ - unit tests
+ - description
+ - allow lower byte chars between json in general, if stack empty then lower byte chars are okay
+ - try custom reader DelimReader
+  - batch read, build callback buffer, reuse with a release() method on the reader
+
+- update readme to point at rfc 9535 instead of draft version for json path
+ - rfc 7159 or rfc 8259
 
 - pretty
  - align maps as well as arrays

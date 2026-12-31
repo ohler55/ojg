@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"testing"
@@ -81,6 +82,64 @@ func genParseChan(b *testing.B) {
 		if _, err := p.Parse(sample, rc); err != nil {
 			panic(err)
 		}
+	}
+	rc <- nil
+}
+
+func genParseMany(b *testing.B) {
+	f := openPatientsFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan gen.Node, 100)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		for {
+			if v := <-rc; v == nil {
+				break
+			}
+		}
+	}()
+	<-ready
+	b.ResetTimer()
+
+	var (
+		p   gen.Parser
+		err error
+	)
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		if _, err = p.ParseReader(f, rc); err != nil {
+			fmt.Printf("gen parse failed. %s\n", err)
+			b.FailNow()
+		}
+	}
+	rc <- nil
+}
+
+func genScan(b *testing.B) {
+	f := openPatientsFile()
+	defer func() { _ = f.Close() }()
+
+	rc := make(chan any, 100)
+	ready := make(chan bool)
+	go func() {
+		ready <- true
+		var cnt int
+		for {
+			if v := <-rc; v == nil {
+				break
+			} else {
+				cnt++
+			}
+		}
+	}()
+	<-ready
+	b.ResetTimer()
+
+	for n := 0; n < b.N; n++ {
+		_, _ = f.Seek(0, 0)
+		gen.Scan(f, 3, '\n', rc)
 	}
 	rc <- nil
 }
