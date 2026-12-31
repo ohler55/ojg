@@ -156,12 +156,15 @@ func TestTokenizerLoadMany(t *testing.T) {
 }
 
 func TestTokenizerDelim(t *testing.T) {
-	h := oj.ZeroHandler{}
+	h := testHandler{}
 	toker := sen.Tokenizer{}
-	err := toker.Load(strings.NewReader("1\x1e2\x1e3"), &h)
+	err := toker.Load(strings.NewReader("1\x1e2\x1e[3]\x1e4"), &h)
 	tt.Nil(t, err)
+	tt.Equal(t, "1 2 [ 3 ] 4 ", string(h.buf))
 
 	err = toker.Load(strings.NewReader("[\x1e1,\x1e2]"), &h)
+	tt.NotNil(t, err)
+	err = toker.Load(strings.NewReader("[1\x1e]"), &h)
 	tt.NotNil(t, err)
 }
 

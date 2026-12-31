@@ -406,6 +406,13 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) error {
 		case numSpc:
 			t.handleNum()
 			t.mode = afterMap
+		case numLow:
+			// Ends a number that is not in an array or object else error.
+			if 0 < depth {
+				return t.byteError(off, t.mode, b, bytes.Runes(buf[off:])[0])
+			}
+			t.handleNum()
+			t.mode = afterMap
 		case numNewline:
 			t.handleNum()
 			t.line++
