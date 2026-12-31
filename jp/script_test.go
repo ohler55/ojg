@@ -475,6 +475,11 @@ func TestScriptEval(t *testing.T) {
 		{src: "(length(@.x) == 3)", value: map[string]any{"x": "abc"}},
 		{src: "(length(@.x) == 4)", value: map[string]any{"x": "aж☺😀"}},
 		{src: "(length(@.x) == 3)", value: map[string]any{"x": map[string]any{"a": 1, "b": 2, "c": 3}}},
+		{src: "(length(@.x) == 2)", value: map[string]any{"x": []int{1, 2}}},
+		{src: "(length(@.x) == 2)", value: map[string]any{"x": [2]string{"a", "b"}}},
+		{src: "(length(@.x) == 0)", value: map[string]any{"x": map[string]int{}}},
+		{src: "(length(@.x) == 1)", value: map[string]any{"x": map[string]int{"a": 1}}},
+		{src: "(length(@.x) == length(@.y))", value: map[string]any{"x": []int{1}, "y": map[string]int{"a": 1, "b": 2}}, noMatch: true},
 		{src: "(length(@.x) == Nothing)", value: map[string]any{"y": "abc"}},
 
 		{src: "(count(@.x[*]) == 3)", value: map[string]any{"x": []any{1, 2, 3}}},
