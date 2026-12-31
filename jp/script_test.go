@@ -277,6 +277,17 @@ func TestScriptNormalizeEval(t *testing.T) {
 	}
 }
 
+func TestScriptFloat32(t *testing.T) {
+	type reading float32
+	data := []any{
+		map[string]any{"id": 1, "value": float32(0.1)},
+		map[string]any{"id": 2, "value": reading(0.1)},
+		map[string]any{"id": 3, "value": float64(float32(0.1))},
+	}
+	tt.Equal(t, []any{1, 2}, jp.MustParseString("$[?(@.value == 0.1)].id").Get(data))
+	tt.Equal(t, []any{3}, jp.MustParseString("$[?(@.value > 0.1)].id").Get(data))
+}
+
 func TestScriptBigNumberEval(t *testing.T) {
 	s, err := jp.NewScript("(@ > 5)")
 	tt.Nil(t, err)

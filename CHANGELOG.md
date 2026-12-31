@@ -14,6 +14,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   `\f` to be used without issue.
 - Benchmarks have been updated.
 ### Fixed
+- JSONPath filters compare a float32 such as 0.1 using its JSON
+  value instead of 0.10000000149011612.
 - JSONPath `length()` counts elements in typed Go slices and arrays
   and entries in typed maps.
 - jp.Expr.Walk applies the selector after a descendant segment at the
