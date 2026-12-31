@@ -286,14 +286,24 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 		if rt := rv.Type(); rt.Kind() == reflect.Pointer {
 			rv = rv.Elem()
 		}
-		if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
+		var da []any
+		switch rv.Kind() {
+		case reflect.Slice, reflect.Array:
+			dlen = rv.Len()
+			da = make([]any, 0, dlen)
+			for i := 0; i < dlen; i++ {
+				da = append(da, rv.Index(i).Interface())
+				locKeys = append(locKeys, Nth(i))
+			}
+		case reflect.Map:
+			dlen = rv.Len()
+			da = make([]any, 0, dlen)
+			for _, k := range sortedMapKeys(rv) {
+				da = append(da, rv.MapIndex(k).Interface())
+				locKeys = append(locKeys, Child(k.String()))
+			}
+		default:
 			return stack, locs
-		}
-		dlen = rv.Len()
-		da := make([]any, 0, dlen)
-		for i := 0; i < dlen; i++ {
-			da = append(da, rv.Index(i).Interface())
-			locKeys = append(locKeys, Nth(i))
 		}
 		data = da
 	}

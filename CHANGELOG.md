@@ -29,6 +29,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - JSONPath ModifyOne and RemoveOne change the first match and not the
   last when a wildcard, slice, or union is followed by more of the
   path.
+- A JSONPath filter matches the values of a map that is not a
+  `map[string]any`, such as `map[string]int`, in Get, First, Has,
+  Locate, Set, Del, and Modify.
 - With `UseTags`, oj, sen, pretty, alt.Decompose, and alt.Alter honor
   the `omitzero` struct tag option in the same cases as
   encoding/json.ñ
