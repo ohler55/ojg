@@ -82,6 +82,43 @@ func TestSENTagPrimitive(t *testing.T) {
 		string(out))
 }
 
+func TestSENTagComplex(t *testing.T) {
+	type Sample struct {
+		C64 complex64  `json:"c64"`
+		C   complex128 `json:"c"`
+		Z   complex128 `json:"z,omitzero"`
+	}
+	sample := Sample{
+		C64: complex(1.5, 2.25),
+		C:   complex(3.5, 4.25),
+		Z:   complex(5.5, 6.25),
+	}
+	wr := sen.Writer{Options: ojg.Options{UseTags: true, Sort: true}}
+	expect := `{c:{imag:4.25 real:3.5} c64:{imag:2.25 real:1.5} z:{imag:6.25 real:5.5}}`
+
+	out := wr.MustSEN(&sample)
+	tt.Equal(t, expect, string(out), "by pointer")
+	out = wr.MustSEN(sample)
+	tt.Equal(t, expect, string(out), "by value")
+
+	sample.Z = 0
+	out = wr.MustSEN(&sample)
+	tt.Equal(t, `{c:{imag:4.25 real:3.5} c64:{imag:2.25 real:1.5}}`, string(out), "zero omitted")
+}
+
+func TestSENFuncField(t *testing.T) {
+	type Sample struct {
+		A  int
+		F  func()
+		Ch chan int
+		U  uintptr
+	}
+	for _, sample := range []any{Sample{A: 1}, &Sample{A: 1, F: func() {}, Ch: make(chan int), U: 2}} {
+		out := sen.String(sample, &ojg.Options{UseTags: true, Sort: true})
+		tt.Equal(t, `{A:1 Ch:null F:null U:null}`, out)
+	}
+}
+
 func TestSENTagAsString(t *testing.T) {
 	type Sample struct {
 		Yes bool    `json:"yes,string"`

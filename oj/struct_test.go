@@ -81,6 +81,49 @@ func TestJSONTagPrimitive(t *testing.T) {
 		string(out))
 }
 
+func TestJSONTagComplex(t *testing.T) {
+	type Sample struct {
+		C64 complex64  `json:"c64"`
+		C   complex128 `json:"c"`
+		Z   complex128 `json:"z,omitzero"`
+	}
+	sample := Sample{
+		C64: complex(1.5, 2.25),
+		C:   complex(3.5, 4.25),
+		Z:   complex(5.5, 6.25),
+	}
+	opt := ojg.Options{UseTags: true, Sort: true}
+	expect := `{"c":{"imag":4.25,"real":3.5},"c64":{"imag":2.25,"real":1.5},"z":{"imag":6.25,"real":5.5}}`
+
+	out, err := oj.Marshal(&sample, &opt)
+	tt.Nil(t, err)
+	tt.Equal(t, expect, string(out), "by pointer")
+	out, err = oj.Marshal(sample, &opt)
+	tt.Nil(t, err)
+	tt.Equal(t, expect, string(out), "by value")
+
+	sample.Z = 0
+	out, err = oj.Marshal(&sample, &opt)
+	tt.Nil(t, err)
+	tt.Equal(t, `{"c":{"imag":4.25,"real":3.5},"c64":{"imag":2.25,"real":1.5}}`, string(out), "zero omitted")
+}
+
+func TestJSONFuncField(t *testing.T) {
+	type Sample struct {
+		A  int
+		F  func()
+		Ch chan int
+		U  uintptr
+	}
+	for _, sample := range []any{Sample{A: 1}, &Sample{A: 1, F: func() {}, Ch: make(chan int), U: 2}} {
+		out := oj.JSON(sample, &ojg.Options{UseTags: true, Sort: true})
+		tt.Equal(t, `{"A":1,"Ch":null,"F":null,"U":null}`, out)
+		_, err := oj.Marshal(sample)
+		tt.NotNil(t, err)
+		tt.Equal(t, "/ can not be encoded as a JSON element$/", err.Error())
+	}
+}
+
 func TestJSONTagAsString(t *testing.T) {
 	type Sample struct {
 		Yes bool    `json:"yes,string"`
