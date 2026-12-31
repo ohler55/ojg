@@ -334,6 +334,9 @@ func newFinfo(f *reflect.StructField, key string, omitEmpty, asString, pretty, e
 			fi.Append = appendJustKey
 			fi.iAppend = appendJustKey
 		}
+	default: // complex numbers and kinds JSON has no form for, such as func and chan
+		fi.Append = appendJustKey
+		fi.iAppend = appendJustKey
 	}
 	if ff != nil { // override
 		fi.iAppend = ff

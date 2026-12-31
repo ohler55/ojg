@@ -32,6 +32,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - With `UseTags`, oj, sen, pretty, alt.Decompose, and alt.Alter honor
   the `omitzero` struct tag option in the same cases as
   encoding/json.ñ
+- oj and sen no longer fail with a nil pointer when a struct has a
+  complex, func, chan, or uintptr field. Such a field is written the
+  same as the value outside of a struct.
 
 ## [1.28.10] - 2026-11-24
 ### Added
