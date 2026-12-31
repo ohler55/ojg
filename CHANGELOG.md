@@ -14,6 +14,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   `\f` to be used without issue.
 - Benchmarks have been updated.
 ### Fixed
+- `Scan` in the `oj`, `sen`, and `gen` packages skips blank documents, such
+  as the one after a trailing delimiter, and a leading byte order mark
+  instead of reporting an error for them.
 - jp.Expr.Walk applies the selector after a descendant segment at the
   current node as well as deeper descendants, so `$..*` no longer
   skips children of the root.

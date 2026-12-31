@@ -4,6 +4,7 @@ package oj
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -93,18 +94,27 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	var (
 		block []byte
 		err   error
+		first = true
 	)
 	for {
 		block, err = sr.ReadBytes(delim)
 		if err == nil {
-			pchan <- block[:len(block)-1]
-		} else {
-			if errors.Is(err, io.EOF) {
-				pchan <- block
-			} else {
-				close(pchan)
-				panic(err)
-			}
+			block = block[:len(block)-1]
+		} else if !errors.Is(err, io.EOF) {
+			close(pchan)
+			panic(err)
+		}
+		if first {
+			// A byte order mark is not part of the first document.
+			block = bytes.TrimPrefix(block, []byte("\xef\xbb\xbf"))
+			first = false
+		}
+		// A blank block, such as the one after a final delimiter, holds no
+		// document.
+		if 0 <= bytes.IndexFunc(block, func(r rune) bool { return ' ' < r }) {
+			pchan <- block
+		}
+		if err != nil {
 			break
 		}
 	}

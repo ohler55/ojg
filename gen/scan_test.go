@@ -156,3 +156,25 @@ func (r badReader) Read([]byte) (int, error) {
 func TestScanReadErr(t *testing.T) {
 	tt.Panic(t, func() { gen.Scan(badReader(0), 1, '\x1e', func(gen.Node) {}) })
 }
+
+func TestScanBlankDocuments(t *testing.T) {
+	for _, d := range []struct {
+		src    string
+		delim  byte
+		expect string
+	}{
+		{src: "1\n2\n", delim: '\n', expect: "[1 2]"},
+		{src: "1\r\n\r\n \t\r\n2\r\n\r\n", delim: '\n', expect: "[1 2]"},
+		{src: "\x1e1\n\x1e2\n", delim: '\x1e', expect: "[1 2]"},
+		{src: "\xef\xbb\xbf{\"a\":1}\n2", delim: '\n', expect: `[{"a":1} 2]`},
+		{src: "\xef\xbb\xbf\x1e1", delim: '\x1e', expect: "[1]"},
+		{src: "\n\n", delim: '\n', expect: "[]"},
+		{src: "", delim: '\n', expect: "[]"},
+	} {
+		results := []any{}
+		gen.Scan(strings.NewReader(d.src), 1, d.delim, func(v gen.Node) {
+			results = append(results, v)
+		})
+		tt.Equal(t, d.expect, fmt.Sprintf("%v", results), d.src)
+	}
+}
