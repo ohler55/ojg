@@ -40,6 +40,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - oj and sen no longer fail with a nil pointer when a struct has a
   complex, func, chan, or uintptr field. Such a field is written the
   same as the value outside of a struct.
+- JSONPath GetNodes includes a null that matches a filter, as Get does,
+  so `$[?@ == null]` is no longer always empty.
 
 ## [1.28.10] - 2026-11-24
 ### Added
