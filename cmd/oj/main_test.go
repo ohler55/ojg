@@ -150,6 +150,21 @@ func TestConfigFile(t *testing.T) {
 	}
 }
 
+// An empty file has no documents to write, the files after it are still read.
+func TestEmptyFile(t *testing.T) {
+	dir := t.TempDir()
+	chdir(t, dir)
+	for name, content := range map[string]string{"a.json": "[1]", "empty.json": "", "b.json": "[2]"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	senOut, options, plan, planDef = false, nil, nil, ""
+	if out := runOj(t, "", "a.json", "empty.json", "b.json"); out != "[1]\n[2]\n" {
+		t.Errorf("expected %q, got %q", "[1]\n[2]\n", out)
+	}
+}
+
 func chdir(t *testing.T, dir string) {
 	wd, err := os.Getwd()
 	if err != nil {

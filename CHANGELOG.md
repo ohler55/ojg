@@ -38,6 +38,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - oj and sen no longer fail with a nil pointer when a struct has a
   complex, func, chan, or uintptr field. Such a field is written the
   same as the value outside of a struct.
+- The oj, sen, and gen parsers accept an input with no documents, such
+  as an empty file, when given a callback or a channel. The `oj`
+  command no longer fails on an empty file or pipe.
 
 ## [1.28.10] - 2026-11-24
 ### Added

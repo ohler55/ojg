@@ -756,3 +756,24 @@ func TestParserEmpty(t *testing.T) {
 	tt.Nil(t, err)
 	tt.Nil(t, v)
 }
+
+// With a callback or a channel an input with no documents is an empty stream.
+func TestParserEmptyStream(t *testing.T) {
+	var p gen.Parser
+	for _, src := range []string{"", " ", "\n"} {
+		_, err := p.Parse([]byte(src), func(v gen.Node) bool {
+			t.Errorf("unexpected callback with %v", v)
+			return false
+		})
+		tt.Nil(t, err, src)
+
+		rc := make(chan gen.Node, 1)
+		_, err = p.ParseReader(strings.NewReader(src), rc)
+		tt.Nil(t, err, src)
+		tt.Equal(t, 0, len(rc), src)
+	}
+
+	// A document that is not finished is still an error.
+	_, err := p.Parse([]byte("["), func(gen.Node) bool { return false })
+	tt.NotNil(t, err)
+}

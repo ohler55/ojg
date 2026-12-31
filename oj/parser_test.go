@@ -702,15 +702,29 @@ func TestParserEmpty(t *testing.T) {
 		tt.NotNil(t, err, src)
 	}
 
-	// A callback does not turn no value into a valid document either.
-	_, err := oj.ParseString("", func(any) {})
-	tt.NotNil(t, err)
-
 	// null is a value, and a reused parser does not keep the empty state.
 	var p oj.Parser
-	_, err = p.Parse([]byte(""))
+	_, err := p.Parse([]byte(""))
 	tt.NotNil(t, err)
 	v, err := p.Parse([]byte("null"))
 	tt.Nil(t, err)
 	tt.Nil(t, v)
+}
+
+// With a callback or a channel an input with no documents is an empty stream.
+func TestParserEmptyStream(t *testing.T) {
+	var p oj.Parser
+	for _, src := range []string{"", " ", "\n"} {
+		_, err := p.Parse([]byte(src), func(v any) { t.Errorf("unexpected callback with %v", v) })
+		tt.Nil(t, err, src)
+
+		rc := make(chan any, 1)
+		_, err = p.ParseReader(strings.NewReader(src), rc)
+		tt.Nil(t, err, src)
+		tt.Equal(t, 0, len(rc), src)
+	}
+
+	// A document that is not finished is still an error.
+	_, err := p.Parse([]byte("["), func(any) {})
+	tt.NotNil(t, err)
 }

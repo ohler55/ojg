@@ -54,7 +54,7 @@ type Parser struct {
 	mode       string
 	// started is set once a top level value has been read. A buffer with
 	// no value, such as an empty, whitespace only, or comment only buffer,
-	// is not SEN.
+	// is not SEN unless documents go to a callback or channel.
 	started    bool
 	lastKey    gen.Key
 	lastStrKey gen.Key
@@ -787,7 +787,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 				}
 			}
 		}
-		if !p.started {
+		if !p.started && p.OnlyOne {
 			return p.newError(len(buf), "incomplete JSON")
 		}
 	}

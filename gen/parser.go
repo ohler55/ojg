@@ -41,7 +41,8 @@ type Parser struct {
 	result     Node
 	mode       string
 	// started is set once a top level value has been read. A buffer with
-	// no value, such as an empty or whitespace only buffer, is not JSON.
+	// no value, such as an empty or whitespace only buffer, is not JSON
+	// unless documents go to a callback or channel.
 	started  bool
 	nextMode string
 
@@ -607,7 +608,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 				}
 			}
 		}
-		if !p.started {
+		if !p.started && p.OnlyOne {
 			return p.newError(len(buf), "incomplete JSON")
 		}
 	}
