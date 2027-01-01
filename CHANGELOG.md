@@ -21,6 +21,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - The JSONPath `empty` operator checks gen.Array and gen.Object values
   as well as typed Go slices, arrays, and maps, so `GetNodes` and
   filters on typed data match empty and non-empty collections.
+- The JSONPath `in` operator looks for a value in a gen.Array and in
+  typed Go slices and arrays, so `@.id in $.wanted` matches with
+  `GetNodes` and on typed data.
 - JSONPath filters compare a float32 such as 0.1 using its JSON
   value instead of 0.10000000149011612.
 - JSONPath `length()` counts elements in typed Go slices and arrays

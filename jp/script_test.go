@@ -383,6 +383,12 @@ func TestScriptEval(t *testing.T) {
 		{src: "(@.a in @.b)", value: map[string]any{"a": map[string]any{"x": int64(1)}, "b": []any{map[string]any{"x": 1.0}}}},
 		{src: "(@.a in @.b)", value: map[string]any{"a": map[string]any{"x": int64(1)}, "b": []any{map[string]any{"x": int64(2)}}}, noMatch: true},
 		{src: "(@ in [1])", value: 1.0},
+		{src: "(@.a in @.b)", value: gen.Object{"a": gen.Int(2), "b": gen.Array{gen.Int(1), gen.Int(2)}}},
+		{src: "(@.a in @.b)", value: gen.Object{"a": gen.String("y"), "b": gen.Array{gen.String("x"), gen.String("y")}}},
+		{src: "(@.a in @.b)", value: gen.Object{"a": gen.Int(3), "b": gen.Array{gen.Int(1), gen.Int(2)}}, noMatch: true},
+		{src: "(@.a in @.b)", value: map[string]any{"a": int64(2), "b": []int{1, 2}}},
+		{src: "(@.a in @.b)", value: map[string]any{"a": "y", "b": [2]string{"x", "y"}}},
+		{src: "(@.a in @.b)", value: map[string]any{"a": int64(3), "b": []int{1, 2}}, noMatch: true},
 		{src: "(@ in [1.0])", value: int64(1)},
 
 		{src: "(@ empty false)", value: []any{int64(1)}},
