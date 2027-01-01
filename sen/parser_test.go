@@ -232,6 +232,7 @@ func TestParserParseString(t *testing.T) {
 		{src: "[\n  null // a comment\n  true\n]", value: []any{nil, true}},
 		{src: "[\n  null / a comment\n  true\n]", expect: "unexpected character ' ' at 2:9"},
 		{src: "// a comment\ntrue", value: true},
+		{src: "/* a comment */\ntrue", value: true},
 	} {
 		if testing.Verbose() {
 			fmt.Printf("... %d: %q\n", i, d.src)

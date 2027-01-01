@@ -799,7 +799,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 				}
 			}
 		}
-		if !p.started && !p.blankIsNil {
+		if p.mode == ccommentMap || (!p.started && !p.blankIsNil) {
 			return p.newError(len(buf), "incomplete JSON")
 		}
 	}
