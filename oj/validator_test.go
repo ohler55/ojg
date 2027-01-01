@@ -195,7 +195,12 @@ func TestValidatorValidateDelim(t *testing.T) {
 	err := oj.ValidateReader(strings.NewReader("1\x1e2\x1e3"))
 	tt.Nil(t, err)
 
+	err = oj.ValidateReader(strings.NewReader("0\x1e[2]\x1e3"))
+	tt.Nil(t, err)
+
 	err = oj.ValidateReader(strings.NewReader("[\x1e1,\x1e2]"))
+	tt.NotNil(t, err)
+	err = oj.ValidateReader(strings.NewReader("[1\x1e]"))
 	tt.NotNil(t, err)
 }
 

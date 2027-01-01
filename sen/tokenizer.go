@@ -286,6 +286,12 @@ func (t *Tokenizer) tokenizeBuffer(buf []byte, last bool) {
 			}
 		case numSpc:
 			t.handleNum(off)
+		case numLow:
+			// Ends a number that is not in an array or object else error.
+			if 0 < depth {
+				t.byteError(off, t.mode, b)
+			}
+			t.handleNum(off)
 		case strSlash:
 			t.mode = escMap
 			continue

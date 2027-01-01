@@ -17,6 +17,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - `Scan` in the `oj`, `sen`, and `gen` packages skips blank documents, such
   as the one after a trailing delimiter, and a leading byte order mark
   instead of reporting an error for them.
+- JSONPath `length()` counts elements in typed Go slices and arrays
+  and entries in typed maps.
 - jp.Expr.Walk applies the selector after a descendant segment at the
   current node as well as deeper descendants, so `$..*` no longer
   skips children of the root.

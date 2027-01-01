@@ -997,6 +997,11 @@ func evalStack(sstack []any, last *scriptRegexp) []any {
 				sstack[i] = int64(len(tl))
 			case gen.Object:
 				sstack[i] = int64(len(tl))
+			default:
+				switch rv := reflect.ValueOf(left); rv.Kind() {
+				case reflect.Slice, reflect.Array, reflect.Map:
+					sstack[i] = int64(rv.Len())
+				}
 			}
 		case count.code:
 			sstack[i] = Nothing
