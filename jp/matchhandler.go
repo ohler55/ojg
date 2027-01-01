@@ -11,10 +11,11 @@ import (
 // match search.
 type TargetRest struct {
 	Target Expr
-	// Rest is set when a Filter is included in the initializing target. Since
-	// Filters can only be evaluated when there is data for the evaluation a
-	// traget with a Filter is split with the pre-filter portion and the rest
-	// starting with the filter.
+	// Rest is set when a Filter or an index or slice that is counted from the
+	// end of an array is included in the initializing target. Since those can
+	// only be evaluated when there is data for the evaluation the target is
+	// split with the portion before the fragment and the rest starting with
+	// the fragment.
 	Rest Expr
 }
 
@@ -37,7 +38,14 @@ func NewMatchHandler(onData func(path Expr, data any), targets ...Expr) *MatchHa
 	for _, target := range targets {
 		tr := TargetRest{Target: target}
 		for i, f := range target {
-			if _, ok := f.(*Filter); ok {
+			if needsData(f) {
+				if 0 < i {
+					// The element a descent starts from is included in the
+					// descent so it has to be collected too.
+					if _, ok := target[i-1].(Descent); ok {
+						i--
+					}
+				}
 				tr.Rest = target[i:]
 				tr.Target = target[:i]
 				break
@@ -163,40 +171,37 @@ func (h *MatchHandler) incNth() {
 	}
 }
 
+// checkRest calls OnData for the collected value or for the elements in it that
+// match a target. All the targets are checked since a value collected for one
+// of them can include matches for the others.
 func (h *MatchHandler) checkRest(v any) {
-	var tr *TargetRest
-	for _, t := range h.Targets {
-		if PathMatch(t.Target, h.Path) {
-			tr = t
-			break
+	var locs []Expr
+	for _, tr := range h.Targets {
+		if tr.Rest == nil && pathMatch(tr.Target, h.Path, true) {
+			locs = append(locs, Expr{})
+			continue
+		}
+		for _, x := range below(tr.Target, h.Path) {
+			rest := make(Expr, 0, len(x)+len(tr.Rest))
+			rest = append(rest, x...)
+			rest = append(rest, tr.Rest...)
+			locs = append(locs, rest.Locate(v, 0)...)
 		}
 	}
-	if tr == nil {
-		return
+	if 1 < len(locs) {
+		// Filters walk their candidates from the top of a stack, so Locate can
+		// return them in reverse order. Callbacks follow document order.
+		sort.Slice(locs, func(i, j int) bool { return locLess(locs[i], locs[j]) })
 	}
-	if tr.Rest == nil {
-		h.OnData(h.Path, v)
-		return
-	}
-	locs := tr.Rest.Locate(v, 0)
-	// Filters walk their candidates from the top of a stack, so Locate can
-	// return them in reverse order. Callbacks follow document order.
-	sort.Slice(locs, func(i, j int) bool {
-		for k := 0; k < len(locs[i]) && k < len(locs[j]); k++ {
-			switch a := locs[i][k].(type) {
-			case Nth:
-				if b, ok := locs[j][k].(Nth); ok && a != b {
-					return int64(a) < int64(b)
-				}
-			case Child:
-				if b, ok := locs[j][k].(Child); ok && a != b {
-					return string(a) < string(b)
-				}
-			}
+	for i, loc := range locs {
+		if 0 < i && !locLess(locs[i-1], loc) {
+			// Already reported for another target.
+			continue
 		}
-		return len(locs[i]) < len(locs[j])
-	})
-	for _, loc := range locs {
+		if len(loc) == 0 {
+			h.OnData(h.Path, v)
+			continue
+		}
 		// Copy the path: h.Path is reused by the tokenizer and appending in
 		// place would overwrite the path of an earlier callback.
 		p := make(Expr, 0, len(h.Path)+len(loc))
@@ -206,9 +211,26 @@ func (h *MatchHandler) checkRest(v any) {
 	}
 }
 
+// locLess returns true if the normalized path a comes before b.
+func locLess(a, b Expr) bool {
+	for i := 0; i < len(a) && i < len(b); i++ {
+		switch ta := a[i].(type) {
+		case Nth:
+			if tb, ok := b[i].(Nth); ok && ta != tb {
+				return ta < tb
+			}
+		case Child:
+			if tb, ok := b[i].(Child); ok && ta != tb {
+				return ta < tb
+			}
+		}
+	}
+	return len(a) < len(b)
+}
+
 func (h *MatchHandler) pathMatch(leaf bool) bool {
 	for _, tr := range h.Targets {
-		if PathMatch(tr.Target, h.Path) {
+		if pathMatch(tr.Target, h.Path, true) {
 			if !leaf || tr.Rest == nil {
 				return true
 			}

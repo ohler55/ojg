@@ -53,6 +53,13 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   dot or in brackets, which makes `$.a*` a parse error.
 - `Scan` in the `oj`, `sen`, and `gen` packages skips a leading byte order
   mark instead of reporting an error for the first document.
+- oj.Match, sen.Match, and oj -dig match a slice such as `[1:3]` only
+  within its bounds and no longer match every element of the array.
+  Indexes and slices that count from the end, such as `[-1]`, and lists
+  such as `[0,2:4]` match the same elements as Get.
+- A jp.MatchHandler with several targets reports the matches of all of
+  them when a filter is used, and a filter after a descent is checked at
+  every depth.
 
 ## [1.28.10] - 2026-11-24
 ### Added
