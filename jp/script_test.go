@@ -619,6 +619,9 @@ func TestScriptInspect(t *testing.T) {
 		{src: "(@.x - @.y == 0)", expect: `{left: {left: @.x op: "-" right: @.y} op: "==" right: 0}`},
 		{src: "(0 == @.x - @.y)", expect: `{left: 0 op: "==" right: {left: @.x op: "-" right: @.y}}`},
 		{src: "(!@.x)", expect: `{left: @.x op: "!" right: null}`},
+		{src: "(!@.x && @.y)", expect: `{left: {left: @.x op: "!" right: null} op: && right: @.y}`},
+		{src: "(length(@.a) == 3)", expect: `{left: {left: @.a op: length right: null} op: "==" right: 3}`},
+		{src: "(@.x && !@.y)", expect: `{left: @.x op: && right: {left: @.y op: "!" right: null}}`},
 	} {
 		if testing.Verbose() {
 			fmt.Printf("... %d: %s\n", i, d.src)
