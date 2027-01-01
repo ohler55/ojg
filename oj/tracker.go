@@ -2,7 +2,9 @@
 
 package oj
 
-import "fmt"
+import (
+	"fmt"
+)
 
 type tracker struct {
 	line int
