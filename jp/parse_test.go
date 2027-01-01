@@ -472,3 +472,33 @@ func TestPedanticEscapesRoundTrip(t *testing.T) {
 	tt.Equal(t, `$['a"b']`, jp.R().Child(`a"b`).String())
 	tt.Equal(t, `"a'b"`, string(jp.AppendString(nil, "a'b", '"')))
 }
+
+func TestScriptEmptyAndUnclosedList(t *testing.T) {
+	data := []any{
+		map[string]any{"a": []any{}},
+		map[string]any{"a": []any{int64(1)}},
+	}
+
+	x, err := jp.ParseString("$[?@.a == []]")
+	tt.Nil(t, err)
+	tt.Equal(t, 1, len(x.Get(data)))
+
+	x, err = jp.ParseString("$[?@.a == [ ]]")
+	tt.Nil(t, err)
+	tt.Equal(t, 1, len(x.Get(data)))
+
+	x, err = jp.ParseString("$[?@.a in []]")
+	tt.Nil(t, err)
+	tt.Equal(t, 0, len(x.Get(data)))
+
+	for _, bad := range []string{
+		"@.a in [",
+		"@.a in [1,",
+		"@.a in [1, ",
+		"@.a in [1,]",
+		"@.a in [1",
+	} {
+		_, err = jp.NewScript(bad)
+		tt.NotNil(t, err, bad)
+	}
+}

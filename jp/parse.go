@@ -899,8 +899,12 @@ func (p *parser) readEqToken(token []byte) {
 }
 
 func (p *parser) readEqList() (list []any) {
+	list = []any{}
 	p.pos++
-List:
+	if p.nextNonSpace() == ']' {
+		p.pos++
+		return
+	}
 	for p.pos < len(p.buf) {
 		eq := p.readEq()
 		list = append(list, eq.result)
@@ -908,11 +912,12 @@ List:
 		switch b {
 		case ',':
 		case ']':
-			break List
+			return
 		default:
 			p.raise("expected a comma or an array close")
 		}
 	}
+	p.raise("array not terminated")
 	return
 }
 
