@@ -44,6 +44,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   same as the value outside of a struct.
 - JSONPath GetNodes includes a null that matches a filter, as Get does,
   so `$[?@ == null]` is no longer always empty.
+- A JSONPath filter accepts a `*` directly after a path, so `@.x*2`
+  multiplies the same as `@.x * 2`. A `*` is only a wildcard after a
+  dot or in brackets, which makes `$.a*` a parse error.
 
 ## [1.28.10] - 2026-11-24
 ### Added
