@@ -36,14 +36,17 @@ func TestScanCallback(t *testing.T) {
 func TestScanOverMax(t *testing.T) {
 	var (
 		results []byte
+		mu      sync.Mutex
 		wg      sync.WaitGroup
 	)
 	wg.Add(3)
 	cb := func(n any) bool {
+		mu.Lock()
 		if 0 < len(results) {
 			results = append(results, ' ')
 		}
 		results = append(results, fmt.Sprintf("%v", n)...)
+		mu.Unlock()
 		wg.Done()
 
 		return true
