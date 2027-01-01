@@ -482,7 +482,7 @@ Start:
 	case uint64:
 		v = int64(tv)
 	case float32:
-		v = float64(tv)
+		v = ojg.WidenFloat32(tv)
 	case gen.Bool:
 		v = bool(tv)
 	case gen.String:
@@ -528,7 +528,7 @@ Start:
 		case reflect.Uint64:
 			v = int64(rv.Uint())
 		case reflect.Float32:
-			v = rv.Float()
+			v = ojg.WidenFloat32(float32(rv.Float()))
 		case reflect.Float64:
 			v = rv.Float()
 		case reflect.String:
