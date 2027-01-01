@@ -426,7 +426,8 @@ func (s *Script) evalWithRoot(stack, data, root any) (any, Expr) {
 				}
 				stack = tstack
 			case []gen.Node:
-				if n, ok := v.(gen.Node); ok {
+				// A null member is nil, which is not a gen.Node to the assertion.
+				if n, ok := v.(gen.Node); ok || v == nil {
 					tstack = append(tstack, n)
 					if 0 < len(locKeys) {
 						locs = append(locs, locKeys[vi])
