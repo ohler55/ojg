@@ -458,10 +458,7 @@ func normalize(v any) any {
 Start:
 	switch tv := v.(type) {
 	// optimize for already normalized values
-	case bool:
-	case int64:
-	case float64:
-	case string:
+	case bool, int64, float64, string, []any, map[string]any:
 	// handle inter-convertible values
 	case int:
 		v = int64(tv)
@@ -570,6 +567,8 @@ func expandStack(stack []any, mi int) []any {
 // compare with == (slices or maps of other types) fall back to
 // reflect.DeepEqual instead of panicking.
 func scriptEqual(left, right any) bool {
+	left = normalize(left)
+	right = normalize(right)
 	switch tl := left.(type) {
 	case int64:
 		switch tr := right.(type) {
