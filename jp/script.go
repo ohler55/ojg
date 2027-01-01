@@ -961,8 +961,17 @@ func evalStack(sstack []any, last *scriptRegexp) []any {
 					sstack[i] = boo == (len(tl) == 0)
 				case []any:
 					sstack[i] = boo == (len(tl) == 0)
+				case gen.Array:
+					sstack[i] = boo == (len(tl) == 0)
 				case map[string]any:
 					sstack[i] = boo == (len(tl) == 0)
+				case gen.Object:
+					sstack[i] = boo == (len(tl) == 0)
+				default:
+					switch rv := reflect.ValueOf(left); rv.Kind() {
+					case reflect.Slice, reflect.Array, reflect.Map:
+						sstack[i] = boo == (rv.Len() == 0)
+					}
 				}
 			}
 		case has.code, exists.code:
