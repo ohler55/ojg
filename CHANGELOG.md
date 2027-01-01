@@ -44,6 +44,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   same as the value outside of a struct.
 - JSONPath GetNodes includes a null that matches a filter, as Get does,
   so `$[?@ == null]` is no longer always empty.
+- A JSONPath filter accepts a `*` directly after a path, so `@.x*2`
+  multiplies the same as `@.x * 2`. A `*` is only a wildcard after a
+  dot or in brackets, which makes `$.a*` a parse error.
 - `Scan` in the `oj`, `sen`, and `gen` packages skips blank documents, such
   as the one after a trailing delimiter, and a leading byte order mark
   instead of reporting an error for them.

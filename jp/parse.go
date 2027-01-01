@@ -142,7 +142,11 @@ func (p *parser) nextFrag(first, lastDescent bool) (f Frag) {
 		case '.':
 			f = p.afterDot()
 		case '*':
-			return Wildcard('*')
+			if first || lastDescent {
+				return Wildcard('*')
+			}
+			// Not the start of a segment. In a filter it is a multiply.
+			p.pos--
 		case '[':
 			f = p.afterBracket()
 		case ']':
