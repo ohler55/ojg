@@ -28,12 +28,16 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	case maxParsers < parserCount:
 		parserCount = maxParsers
 	}
+	blankIsNil := false
 	for _, a := range args {
 		switch a.(type) {
 		case func(any) bool, func(any), chan any, ojg.NumConvMethod:
 			// ok
 		default:
-			panic(fmt.Errorf("a %T is not a valid option type", a))
+			if a != ojg.BlankIsNil {
+				panic(fmt.Errorf("a %T is not a valid option type", a))
+			}
+			blankIsNil = true
 		}
 	}
 	var wg sync.WaitGroup
@@ -76,7 +80,7 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 					p.mi = 0
 					p.mode = valueMap
 					p.num.Reset()
-					if err := p.parseBuffer(block, true); err != nil {
+					if err := p.parseBuffer(block, true); err != nil && !(blankIsNil && isBlank(block)) {
 						if p.cb != nil {
 							p.cb(err)
 						}
@@ -98,23 +102,20 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	)
 	for {
 		block, err = sr.ReadBytes(delim)
-		if err == nil {
-			block = block[:len(block)-1]
-		} else if !errors.Is(err, io.EOF) {
-			close(pchan)
-			panic(err)
-		}
 		if first {
 			// A byte order mark is not part of the first document.
 			block = bytes.TrimPrefix(block, []byte("\xef\xbb\xbf"))
 			first = false
 		}
-		// A blank block, such as the one after a final delimiter, holds no
-		// document.
-		if 0 <= bytes.IndexFunc(block, func(r rune) bool { return ' ' < r }) {
-			pchan <- block
-		}
-		if err != nil {
+		if err == nil {
+			pchan <- block[:len(block)-1]
+		} else {
+			if errors.Is(err, io.EOF) {
+				pchan <- block
+			} else {
+				close(pchan)
+				panic(err)
+			}
 			break
 		}
 	}

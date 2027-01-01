@@ -157,7 +157,7 @@ func TestScanReadErr(t *testing.T) {
 	tt.Panic(t, func() { gen.Scan(badReader(0), 1, '\x1e', func(gen.Node) {}) })
 }
 
-func TestScanBlankDocuments(t *testing.T) {
+func TestScanBlankIsNil(t *testing.T) {
 	for _, d := range []struct {
 		src    string
 		delim  byte
@@ -166,15 +166,51 @@ func TestScanBlankDocuments(t *testing.T) {
 		{src: "1\n2\n", delim: '\n', expect: "[1 2]"},
 		{src: "1\r\n\r\n \t\r\n2\r\n\r\n", delim: '\n', expect: "[1 2]"},
 		{src: "\x1e1\n\x1e2\n", delim: '\x1e', expect: "[1 2]"},
-		{src: "\xef\xbb\xbf{\"a\":1}\n2", delim: '\n', expect: `[{"a":1} 2]`},
+		{src: "\xef\xbb\xbf{\"a\":1}\n2\n", delim: '\n', expect: `[{"a":1} 2]`},
 		{src: "\xef\xbb\xbf\x1e1", delim: '\x1e', expect: "[1]"},
 		{src: "\n\n", delim: '\n', expect: "[]"},
+		// A null is a document, a block of control characters is not.
+		{src: "null\n\x1e\f \nnull\n", delim: '\n', expect: "[<nil> <nil>]"},
+		{src: "\x1e\f \n\x1enull\n", delim: '\x1e', expect: "[<nil>]"},
 		{src: "", delim: '\n', expect: "[]"},
 	} {
 		results := []any{}
 		gen.Scan(strings.NewReader(d.src), 1, d.delim, func(v gen.Node) {
 			results = append(results, v)
-		})
+		}, ojg.BlankIsNil)
 		tt.Equal(t, d.expect, fmt.Sprintf("%v", results), d.src)
 	}
+}
+
+func TestScanBlankIsNilChan(t *testing.T) {
+	rc := make(chan gen.Node, 10)
+	gen.Scan(strings.NewReader("1\n\n"), 1, '\n', rc, ojg.BlankIsNil)
+	tt.Equal(t, 1, len(rc))
+}
+
+func TestScanBlankIsNilTruncated(t *testing.T) {
+	results := []any{}
+	gen.Scan(strings.NewReader("[1,\n"), 1, '\n', func(v gen.Node) {
+		results = append(results, v)
+	}, ojg.BlankIsNil)
+	tt.Equal(t, 1, len(results))
+	tt.Equal(t, true, strings.Contains(fmt.Sprintf("%v", results[0]), "incomplete JSON"))
+}
+
+// Without BlankIsNil the empty document after the last delimiter is an error.
+func TestScanBlankDefault(t *testing.T) {
+	results := []any{}
+	gen.Scan(strings.NewReader("1\n"), 1, '\n', func(v gen.Node) {
+		results = append(results, v)
+	})
+	tt.Equal(t, 2, len(results))
+	tt.Equal(t, true, strings.Contains(fmt.Sprintf("%v", results[1]), "incomplete JSON"))
+}
+
+func TestScanByteOrderMark(t *testing.T) {
+	results := []any{}
+	gen.Scan(strings.NewReader("\xef\xbb\xbf1"), 1, '\n', func(v gen.Node) {
+		results = append(results, v)
+	})
+	tt.Equal(t, "[1]", fmt.Sprintf("%v", results))
 }
