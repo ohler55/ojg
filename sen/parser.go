@@ -52,14 +52,16 @@ type Parser struct {
 	hiEnd      int  // len(tmp) just after that escape
 	result     any
 	mode       string
-	// started is set once a top level value has been read. A buffer with
-	// no value, such as an empty, whitespace only, or comment only buffer,
-	// is not SEN.
-	started    bool
 	lastKey    gen.Key
 	lastStrKey gen.Key
 	tokenFuncs map[string]TokenFunc
 	quoteDelim byte
+	// started is set once a top level value has been read. A buffer with
+	// no value, such as an empty, whitespace only, or comment only buffer,
+	// is not SEN.
+	started    bool
+	plus       bool
+	blankIsNil bool
 
 	// Reuse maps. Previously returned maps will no longer be valid or rather
 	// could be modified during parsing.
@@ -67,8 +69,6 @@ type Parser struct {
 
 	// OnlyOne returns an error if more than one JSON is in the string or stream.
 	OnlyOne bool
-
-	plus bool
 }
 
 // AddTokenFunc add a token function that can appear in the data being
@@ -113,7 +113,7 @@ func (p *Parser) Parse(buf []byte, args ...any) (any, error) {
 	p.resultChan = nil
 	p.OnlyOne = true
 	p.num.Conv = ojg.DefaultNumConvMethod
-	blankIsNil := false
+	p.blankIsNil = false
 	for _, a := range args {
 		switch ta := a.(type) {
 		case func(any) bool:
@@ -128,11 +128,10 @@ func (p *Parser) Parse(buf []byte, args ...any) (any, error) {
 			p.Reuse = false
 		case ojg.NumConvMethod:
 			p.num.Conv = ta
+		case ojg.BlankIsNilType:
+			p.blankIsNil = true
 		default:
-			if a != ojg.BlankIsNil {
-				return nil, fmt.Errorf("a %T is not a valid option type", a)
-			}
-			blankIsNil = true
+			return nil, fmt.Errorf("a %T is not a valid option type", a)
 		}
 	}
 	if p.stack == nil {
@@ -170,10 +169,6 @@ func (p *Parser) Parse(buf []byte, args ...any) (any, error) {
 	}
 	p.stack = p.stack[:0]
 
-	if err != nil && blankIsNil && isBlank(bytes.TrimPrefix(buf, []byte("\xef\xbb\xbf"))) {
-		err = nil
-	}
-
 	return p.result, err
 }
 
@@ -192,7 +187,7 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data any, err error) {
 	p.resultChan = nil
 	p.OnlyOne = true
 	p.num.Conv = ojg.DefaultNumConvMethod
-	blankIsNil := false
+	p.blankIsNil = false
 	for _, a := range args {
 		switch ta := a.(type) {
 		case func(any) bool:
@@ -207,11 +202,10 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data any, err error) {
 			p.Reuse = false
 		case ojg.NumConvMethod:
 			p.num.Conv = ta
+		case ojg.BlankIsNilType:
+			p.blankIsNil = true
 		default:
-			if a != ojg.BlankIsNil {
-				return nil, fmt.Errorf("a %T is not a valid option type", a)
-			}
-			blankIsNil = true
+			return nil, fmt.Errorf("a %T is not a valid option type", a)
 		}
 	}
 	if p.stack == nil {
@@ -248,8 +242,6 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data any, err error) {
 	if 3 <= len(buf) && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF {
 		skip = 3
 	}
-	// blank stays true while all that has been read is blank.
-	blank := blankIsNil
 	for {
 		if 0 < skip {
 			err = p.parseBuffer(buf[skip:], eof)
@@ -263,14 +255,8 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data any, err error) {
 			}
 			p.stack = p.stack[:0]
 
-			// Blank input only fails once the end is reached.
-			if eof && blank && isBlank(buf[skip:]) {
-				err = nil
-			}
-
 			return
 		}
-		blank = blank && isBlank(buf[skip:])
 		p.noff -= len(buf) - skip
 		skip = 0
 		if eof {
@@ -813,7 +799,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) (err error) {
 				}
 			}
 		}
-		if !p.started {
+		if !p.started && !p.blankIsNil {
 			return p.newError(len(buf), "incomplete JSON")
 		}
 	}
@@ -1012,14 +998,4 @@ func defaultTokenFunc(args ...any) (result any) {
 		result = args[0]
 	}
 	return
-}
-
-// isBlank returns true if buf holds only white space and control characters.
-func isBlank(buf []byte) bool {
-	for _, b := range buf {
-		if ' ' < b {
-			return false
-		}
-	}
-	return true
 }

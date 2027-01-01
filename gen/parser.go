@@ -40,10 +40,12 @@ type Parser struct {
 	hiEnd      int  // len(tmp) just after that escape
 	result     Node
 	mode       string
+	nextMode   string
+
 	// started is set once a top level value has been read. A buffer with
 	// no value, such as an empty or whitespace only buffer, is not JSON.
-	started  bool
-	nextMode string
+	started    bool
+	blankIsNil bool
 
 	// OnlyOne returns an error if more than one JSON is in the string or stream.
 	OnlyOne bool
@@ -58,7 +60,7 @@ func (p *Parser) Parse(buf []byte, args ...any) (Node, error) {
 	p.cb = nil
 	p.resultChan = nil
 	p.OnlyOne = true
-	blankIsNil := false
+	p.blankIsNil = false
 	for _, a := range args {
 		switch ta := a.(type) {
 		case func(Node) bool:
@@ -71,11 +73,10 @@ func (p *Parser) Parse(buf []byte, args ...any) (Node, error) {
 			p.resultChan = ta
 			p.OnlyOne = false
 			p.Reuse = false
+		case ojg.BlankIsNilType:
+			p.blankIsNil = true
 		default:
-			if a != ojg.BlankIsNil {
-				return nil, fmt.Errorf("a %T is not a valid option type", a)
-			}
-			blankIsNil = true
+			return nil, fmt.Errorf("a %T is not a valid option type", a)
 		}
 	}
 	if p.stack == nil {
@@ -97,7 +98,7 @@ func (p *Parser) Parse(buf []byte, args ...any) (Node, error) {
 	p.mi = 0
 	var err error
 	// Skip BOM if present.
-	if 3 < len(buf) && buf[0] == 0xEF {
+	if 3 <= len(buf) && buf[0] == 0xEF {
 		if buf[1] == 0xBB && buf[2] == 0xBF {
 			err = p.parseBuffer(buf[3:], true)
 		} else {
@@ -112,10 +113,6 @@ func (p *Parser) Parse(buf []byte, args ...any) (Node, error) {
 	}
 	p.stack = p.stack[:0]
 
-	if err != nil && blankIsNil && isBlank(bytes.TrimPrefix(buf, []byte("\xef\xbb\xbf"))) {
-		err = nil
-	}
-
 	return p.result, err
 }
 
@@ -124,7 +121,7 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data Node, err error) {
 	p.cb = nil
 	p.resultChan = nil
 	p.OnlyOne = true
-	blankIsNil := false
+	p.blankIsNil = false
 	for _, a := range args {
 		switch ta := a.(type) {
 		case func(Node) bool:
@@ -137,11 +134,10 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data Node, err error) {
 			p.resultChan = ta
 			p.OnlyOne = false
 			p.Reuse = false
+		case ojg.BlankIsNilType:
+			p.blankIsNil = true
 		default:
-			if a != ojg.BlankIsNil {
-				return nil, fmt.Errorf("a %T is not a valid option type", a)
-			}
-			blankIsNil = true
+			return nil, fmt.Errorf("a %T is not a valid option type", a)
 		}
 	}
 	if p.stack == nil {
@@ -177,8 +173,6 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data Node, err error) {
 	if 3 <= len(buf) && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF {
 		skip = 3
 	}
-	// blank stays true while all that has been read is blank.
-	blank := blankIsNil
 	for {
 		if 0 < skip {
 			err = p.parseBuffer(buf[skip:], eof)
@@ -192,14 +186,8 @@ func (p *Parser) ParseReader(r io.Reader, args ...any) (data Node, err error) {
 			}
 			p.stack = p.stack[:0]
 
-			// Blank input only fails once the end is reached.
-			if eof && blank && isBlank(buf[skip:]) {
-				err = nil
-			}
-
 			return
 		}
-		blank = blank && isBlank(buf[skip:])
 		p.noff -= len(buf) - skip
 		skip = 0
 		if eof {
@@ -634,7 +622,7 @@ func (p *Parser) parseBuffer(buf []byte, last bool) error {
 				}
 			}
 		}
-		if !p.started {
+		if !p.started && !p.blankIsNil {
 			return p.newError(len(buf), "incomplete JSON")
 		}
 	}
@@ -696,14 +684,4 @@ func (p *Parser) byteError(off int, mode string, b byte, r rune) error {
 		err.Message = fmt.Sprintf("unexpected character '%c'", r)
 	}
 	return err
-}
-
-// isBlank returns true if buf holds only white space and control characters.
-func isBlank(buf []byte) bool {
-	for _, b := range buf {
-		if ' ' < b {
-			return false
-		}
-	}
-	return true
 }

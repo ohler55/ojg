@@ -28,16 +28,12 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	case maxParsers < parserCount:
 		parserCount = maxParsers
 	}
-	blankIsNil := false
 	for _, a := range args {
 		switch a.(type) {
-		case func(Node) bool, func(Node), chan Node, ojg.NumConvMethod:
+		case func(Node) bool, func(Node), chan Node, ojg.NumConvMethod, ojg.BlankIsNilType:
 			// ok
 		default:
-			if a != ojg.BlankIsNil {
-				panic(fmt.Errorf("a %T is not a valid option type", a))
-			}
-			blankIsNil = true
+			panic(fmt.Errorf("a %T is not a valid option type", a))
 		}
 	}
 	var wg sync.WaitGroup
@@ -63,6 +59,8 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 					p.resultChan = ta
 				case ojg.NumConvMethod:
 					p.num.Conv = ta
+				case ojg.BlankIsNilType:
+					p.blankIsNil = true
 				}
 			}
 			defer wg.Done()
@@ -80,7 +78,7 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 					p.mi = 0
 					p.mode = valueMap
 					p.num.Reset()
-					if err := p.parseBuffer(block, true); err != nil && !(blankIsNil && isBlank(block)) {
+					if err := p.parseBuffer(block, true); err != nil {
 						// Convert the error to a String and post the result.
 						if p.cb != nil {
 							p.cb(String(err.Error()))
