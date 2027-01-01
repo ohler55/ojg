@@ -4,6 +4,7 @@ package alt
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"time"
 	"unsafe"
@@ -67,8 +68,7 @@ func Match(fingerprint, target any) bool {
 			return false
 		}
 	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		i0, _ := asInt(fp)
-		if i1, ok := asInt(target); !ok || i0 != i1 {
+		if !sameInt(fp, target) {
 			return false
 		}
 	case float32, float64:
@@ -136,8 +136,7 @@ func diff(v0, v1 any, one bool, ignores ...Path) (diffs []Path) {
 			diffs = append(diffs, Path{nil})
 		}
 	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		i0, _ := asInt(v0)
-		if i1, ok := asInt(v1); !ok || i0 != i1 {
+		if !sameInt(v0, v1) {
 			diffs = append(diffs, Path{nil})
 		}
 	case float32, float64:
@@ -269,6 +268,34 @@ func diff(v0, v1 any, one bool, ignores ...Path) (diffs []Path) {
 		return
 	}
 	return
+}
+
+
+func asBigUint(v any) (uint64, bool) {
+	switch tv := v.(type) {
+	case uint:
+		if uint64(tv) > math.MaxInt64 {
+			return uint64(tv), true
+		}
+	case uint64:
+		if tv > math.MaxInt64 {
+			return tv, true
+		}
+	}
+	return 0, false
+}
+
+func sameInt(v0, v1 any) bool {
+	if u0, ok0 := asBigUint(v0); ok0 {
+		u1, ok1 := asBigUint(v1)
+		return ok1 && u0 == u1
+	}
+	if _, ok1 := asBigUint(v1); ok1 {
+		return false
+	}
+	i0, _ := asInt(v0)
+	i1, ok := asInt(v1)
+	return ok && i0 == i1
 }
 
 func asInt(v any) (i int64, ok bool) {

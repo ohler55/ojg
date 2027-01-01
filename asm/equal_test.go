@@ -3,6 +3,7 @@
 package asm_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -148,4 +149,24 @@ func TestEqualFloatOthers(t *testing.T) {
 	tt.Nil(t, err)
 
 	tt.Equal(t, "{float:true}", sen.String(root["asm"], &sopt))
+}
+
+func TestEqualUint64MaxInt64Overflow(t *testing.T) {
+	for _, tc := range []struct {
+		a, b any
+		want bool
+	}{
+		{int64(-1), uint64(math.MaxUint64), false},
+		{uint64(math.MaxUint64), int64(-1), false},
+		{uint64(math.MaxUint64), uint64(math.MaxUint64), true},
+		{uint64(math.MaxUint64), uint64(math.MaxUint64 - 1), false},
+		{int64(-1), uint(math.MaxUint), false},
+		{uint64(math.MaxUint64), float64(math.MaxUint64), true},
+	} {
+		p := asm.NewPlan([]any{[]any{"set", "$.eq", []any{"==", tc.a, tc.b}}})
+		root := map[string]any{}
+		err := p.Execute(root)
+		tt.Nil(t, err)
+		tt.Equal(t, tc.want, root["eq"], tc.a, tc.b)
+	}
 }
