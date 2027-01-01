@@ -619,6 +619,9 @@ func TestScriptInspect(t *testing.T) {
 		{src: "(@.x - @.y == 0)", expect: `{left: {left: @.x op: "-" right: @.y} op: "==" right: 0}`},
 		{src: "(0 == @.x - @.y)", expect: `{left: 0 op: "==" right: {left: @.x op: "-" right: @.y}}`},
 		{src: "(!@.x)", expect: `{left: @.x op: "!" right: null}`},
+		{src: "(!@.x && @.y)", expect: `{left: {left: @.x op: "!" right: null} op: && right: @.y}`},
+		{src: "(length(@.a) == 3)", expect: `{left: {left: @.a op: length right: null} op: "==" right: 3}`},
+		{src: "(@.x && !@.y)", expect: `{left: @.x op: && right: {left: @.y op: "!" right: null}}`},
 	} {
 		if testing.Verbose() {
 			fmt.Printf("... %d: %s\n", i, d.src)
@@ -786,4 +789,22 @@ func TestScriptNegatedOperand(t *testing.T) {
 	eq := jp.Eq(jp.Not(jp.Get(jp.A().C("a"))), jp.ConstBool(false))
 	tt.Equal(t, "((!(@.a)) == false)", eq.String())
 	tt.Equal(t, "((!@.a) == false)", eq.Script().String())
+}
+
+func TestScriptEqualNestedAndInNormalize(t *testing.T) {
+	data := []any{
+		map[string]any{
+			"a": []any{1, float32(2.5), gen.Int(3)},
+			"b": []any{int64(1), float64(2.5), json.Number("3")},
+			"m": map[string]any{"k": int32(1)},
+			"n": map[string]any{"k": int64(1)},
+			"x": 2,
+			"s": []any{1, 2, 3},
+		},
+	}
+
+	tt.Equal(t, 1, len(jp.MustParseString("$[?@.a == [1, 2.5, 3]]").Get(data)))
+	tt.Equal(t, 1, len(jp.MustParseString("$[?@.a == @.b]").Get(data)))
+	tt.Equal(t, 1, len(jp.MustParseString("$[?@.m == @.n]").Get(data)))
+	tt.Equal(t, 1, len(jp.MustParseString("$[?@.x in @.s]").Get(data)))
 }
