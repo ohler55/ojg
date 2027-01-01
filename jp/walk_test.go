@@ -60,6 +60,8 @@ var (
 		{path: "b.c", data: "{a:1 b:{c:3}}", xpath: "b.c", nodes: "3"},
 		{path: "[0]", data: "[1 [2 3]]", xpath: "[0]", nodes: "1"},
 		{path: "[-1][-3]", data: "[1 [2 3]]", xpath: "", nodes: ""},
+		{path: "[-1][-1]", data: "[1 [2 3]]", xpath: "[1][1]", nodes: "3"},
+		{path: "[0,-1][-1]", data: "[1 [2 3]]", xpath: "[1][1]", nodes: "3"},
 		{path: "[1][1]", data: "[1 [2 3]]", xpath: "[1][1]", nodes: "3"},
 		{path: "*", data: "[1 [2 3]]", xpath: "[0] [1]", nodes: "1 [2 3]"},
 		{path: "*.*", data: "[1 [2 3]]", xpath: "[1][0] [1][1]", nodes: "2 3"},
@@ -192,6 +194,7 @@ func TestExprWalkIndexed(t *testing.T) {
 		{path: "[0]", xpath: "[0]", nodes: "1"},
 		{path: "[1][1]", xpath: "[1][1]", nodes: "3"},
 		{path: "[-1][-3]", xpath: "", nodes: ""},
+		{path: "[-1][-1]", xpath: "[1][1]", nodes: "3"},
 		{path: "*", xpath: "[0] [1]", nodes: "1 [{key:b2 value:2}{key:b3 value:3}]"},
 		{path: "*.*", xpath: "[1][0] [1][1]", nodes: "2 3"},
 		{path: "[0:4:2]", xpath: "[0]", nodes: "1"},
@@ -265,6 +268,7 @@ func TestExprWalkSliceReflect(t *testing.T) {
 		{path: "[0]", xpath: "[0]", nodes: "1"},
 		{path: "[1][1]", xpath: "[1][1]", nodes: "3"},
 		{path: "[-1][-3]", xpath: "", nodes: ""},
+		{path: "[-1][-1]", xpath: "[1][1]", nodes: "3"},
 		{path: "*", xpath: "[0] [1]", nodes: "1 [2 3]"},
 		{path: "*.*", xpath: "[1][0] [1][1]", nodes: "2 3"},
 		{path: "[0:4:2]", xpath: "[0]", nodes: "1"},
@@ -379,6 +383,7 @@ func TestExprWalkArraySlice(t *testing.T) {
 	}{
 		{"[1:4:2]", []string{"[1]", "[3]"}, []any{20, 40}},
 		{"[::-2]", []string{"[3]", "[1]"}, []any{40, 20}},
+		{"[-1]", []string{"[3]"}, []any{40}},
 	} {
 		x := jp.MustParseString(tc.expr)
 		var paths []string
