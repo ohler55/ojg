@@ -785,6 +785,7 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 				stack = append(stack, prev)
 			}
 		case Union:
+			base := len(stack)
 			for _, u := range tf {
 				switch tu := u.(type) {
 				case string:
@@ -1034,6 +1035,12 @@ func (x Expr) set(data, value any, fun string, one bool) error {
 							}
 						}
 					}
+				}
+			}
+			if one {
+				// Put the first match of this union on top of the stack.
+				for i, j := base, len(stack)-1; i < j; i, j = i+1, j-1 {
+					stack[i], stack[j] = stack[j], stack[i]
 				}
 			}
 		case Slice:

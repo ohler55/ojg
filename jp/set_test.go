@@ -109,6 +109,8 @@ var (
 		{path: "['a','b'].x", data: "[null]", value: 3, expect: `[null]`},
 		{path: "['a','b'].x", data: `{"a":null}`, value: 3, expect: `{"a":null}`},
 		{path: "a[1,2]", data: `{"a":[0,1,2,3]}`, value: 5, expect: `{"a":[0,5,2,3]}`},
+		{path: "$[0,1,2][0][0]", data: `[[[1]],[[2]],[[3]]]`, value: 5, expect: `[[[5]],[[2]],[[3]]]`},
+		{path: "$['b','a'].x", data: `{"a":{"x":1},"b":{"x":2}}`, value: 5, expect: `{"a":{"x":1},"b":{"x":5}}`},
 		{path: "[3,0]", data: `[1]`, value: 5, expect: `[5]`},
 		{path: "[*][3,'a']", data: `[[],{}]`, value: 5, expect: `[[],{"a":5}]`},
 		{path: "['a','b']", data: `{"a":1,"b":2,"c":3}`, value: 5, expect: `{"a":5,"b":2,"c":3}`},
@@ -200,6 +202,7 @@ var (
 		{path: "[0].x", data: []func(){func() {}}, value: 5, err: "can not follow a func() at '[0]'"},
 	}
 	setOneReflectTestData = []*setReflectData{
+		{path: "$[2,0][0]", data: [][]int{{1}, {2}, {3}}, value: 5, expect: `[[1],[2],[5]]`},
 		{path: "a", data: &Sample{A: 1, B: "a string"}, value: 3, expect: `{"^":"Sample","a":3,"b":"a string"}`},
 		{path: "x.a", data: &Any{X: map[string]any{"a": 1}}, value: 3, expect: `{"^":"Any","x":{"a":3}}`},
 		{path: "x.a", data: &Any{X: &Sample{A: 1}}, value: 3, expect: `{"^":"Any","x":{"^":"Sample","a":3,"b":""}}`},
