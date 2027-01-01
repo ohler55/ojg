@@ -593,6 +593,33 @@ func TestExprGetNodes(t *testing.T) {
 	}
 }
 
+// A null is a nil gen.Node and must be matched by a filter just as it is with
+// Get().
+func TestExprGetNodesFilterNull(t *testing.T) {
+	for i, d := range []struct {
+		src    string
+		path   string
+		expect string
+		first  gen.Node
+	}{
+		{src: "[1,null,2]", path: "$[?@ == null]", expect: "[null]"},
+		{src: "[null,1,null]", path: "$[?@ != 1]", expect: "[null,null]"},
+		{src: `[null,{"a":1},{"b":2}]`, path: "$[?!@.a]", expect: `[null,{"b":2}]`},
+		{src: `{"x":{"y":null}}`, path: "$.x[?@ == null]", expect: "[null]"},
+		{src: "[1,null]", path: "$[?@ == null,0]", expect: "[null,1]"},
+		{src: "[null,[null,3]]", path: "$[?@ != 1][?@ != 1]", expect: "[null,3]"},
+		{src: "[null,3]", path: "$[?@ == 3]", expect: "[3]", first: gen.Int(3)},
+	} {
+		data, err := (&gen.Parser{}).Parse([]byte(d.src))
+		tt.Nil(t, err)
+		x := jp.MustParseString(d.path)
+		nodes := gen.Array(x.GetNodes(data))
+		tt.Equal(t, d.expect, nodes.String(), i, " : ", x, " on ", d.src)
+		tt.Equal(t, len(x.Get(data)), len(nodes), i, " : ", x, " on ", d.src, " as many as Get()")
+		tt.Equal(t, d.first, x.FirstNode(data), i, " : ", x, " on ", d.src, " first node")
+	}
+}
+
 func TestExprFirstNode(t *testing.T) {
 	data := buildNodeTree(4, 3, 0)
 	for i, d := range firstTestData {

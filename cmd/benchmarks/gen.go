@@ -121,7 +121,7 @@ func genScan(b *testing.B) {
 	f := openPatientsFile()
 	defer func() { _ = f.Close() }()
 
-	rc := make(chan any, 100)
+	rc := make(chan gen.Node, 100)
 	ready := make(chan bool)
 	go func() {
 		ready <- true

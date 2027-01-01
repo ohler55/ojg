@@ -14,9 +14,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   `\f` to be used without issue.
 - Benchmarks have been updated.
 ### Fixed
-- `Scan` in the `oj`, `sen`, and `gen` packages skips blank documents, such
-  as the one after a trailing delimiter, and a leading byte order mark
-  instead of reporting an error for them.
+- JSONPath filters compare a float32 such as 0.1 using its JSON
+  value instead of 0.10000000149011612.
 - JSONPath `length()` counts elements in typed Go slices and arrays
   and entries in typed maps.
 - jp.Expr.Walk applies the selector after a descendant segment at the
@@ -43,6 +42,11 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - oj and sen no longer fail with a nil pointer when a struct has a
   complex, func, chan, or uintptr field. Such a field is written the
   same as the value outside of a struct.
+- JSONPath GetNodes includes a null that matches a filter, as Get does,
+  so `$[?@ == null]` is no longer always empty.
+- `Scan` in the `oj`, `sen`, and `gen` packages skips blank documents, such
+  as the one after a trailing delimiter, and a leading byte order mark
+  instead of reporting an error for them.
 
 ## [1.28.10] - 2026-11-24
 ### Added
