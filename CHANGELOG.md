@@ -8,6 +8,10 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 ### Added
 - Scan functions have been added that are roughly 5 or 6 times faster
   than encoding/json parsing for larger delimited files.
+- The `ojg.BlankIsNil` option for the `Parse`, `ParseReader`, and `Scan`
+  functions of the `oj`, `sen`, and `gen` packages. With it input that holds
+  only white space or control characters is not an error. The `oj` command
+  uses it, so an empty file or pipe is accepted again.
 ### Changed
 - When parsing a file any control characters between JSON or SEN
   documents are ignored. This allow block separators such as `\x1e` or
@@ -47,6 +51,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - A JSONPath filter accepts a `*` directly after a path, so `@.x*2`
   multiplies the same as `@.x * 2`. A `*` is only a wildcard after a
   dot or in brackets, which makes `$.a*` a parse error.
+- `Scan` in the `oj`, `sen`, and `gen` packages skips a leading byte order
+  mark instead of reporting an error for the first document.
 
 ## [1.28.10] - 2026-11-24
 ### Added

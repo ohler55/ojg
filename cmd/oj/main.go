@@ -314,7 +314,7 @@ func run() (err error) {
 						discover.ReadJSON(f, write)
 					}
 				default:
-					_, err = p.ParseReader(f, write)
+					_, err = p.ParseReader(f, write, ojg.BlankIsNil)
 				}
 				_ = f.Close()
 			}
@@ -330,7 +330,7 @@ func run() (err error) {
 			} else {
 				discover.JSON(input, write)
 			}
-		} else if _, err = p.Parse(input, write); err != nil {
+		} else if _, err = p.Parse(input, write, ojg.BlankIsNil); err != nil {
 			panic(err)
 		}
 	}
@@ -345,7 +345,7 @@ func run() (err error) {
 				discover.ReadJSON(os.Stdin, write)
 			}
 		default:
-			_, err = p.ParseReader(os.Stdin, write)
+			_, err = p.ParseReader(os.Stdin, write, ojg.BlankIsNil)
 		}
 		if err != nil {
 			panic(err)

@@ -178,6 +178,47 @@ func runOj(t *testing.T, conf string, args ...string) string {
 	})
 }
 
+func TestBlankInput(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{"a.json": "1\n", "empty.json": "", "blank.json": " \n\t\n", "b.json": "2\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chdir(t, dir)
+	stdin := os.Stdin
+	defer func() { os.Stdin = stdin }()
+	var err error
+	if os.Stdin, err = os.Open("empty.json"); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Stdin.Close() }()
+
+	for _, d := range []struct {
+		name   string
+		args   []string
+		expect string
+	}{
+		{name: "empty file", args: []string{"empty.json"}},
+		{name: "blank file", args: []string{"blank.json"}},
+		{name: "empty stdin"},
+		{name: "empty between", args: []string{"a.json", "empty.json", "b.json"}, expect: "1\n2\n"},
+		{name: "lazy", args: []string{"-z", "a.json", "empty.json", "b.json"}, expect: "1\n2\n"},
+		{name: "mongo", args: []string{"-mongo", "a.json", "empty.json", "b.json"}, expect: "1\n2\n"},
+		{name: "sen output", args: []string{"-sen", "a.json", "empty.json", "b.json"}, expect: "1\n2\n"},
+	} {
+		t.Run(d.name, func(t *testing.T) {
+			lazy, mongo, senOut = false, false, false
+			conv, options, plan = nil, nil, nil
+
+			if out := runOj(t, "", d.args...); out != d.expect {
+				t.Errorf("expected %q, got %q", d.expect, out)
+			}
+		})
+	}
+	lazy, mongo, senOut, conv = false, false, false, nil
+}
+
 // capture returns what f writes to stdout.
 func capture(t *testing.T, f func()) string {
 	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
