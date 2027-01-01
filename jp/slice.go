@@ -44,6 +44,24 @@ func (f Slice) Append(buf []byte, _, _ bool) []byte {
 	return buf
 }
 
+// forward returns true if the elements in the slice do not depend on the size
+// of the array, which is when nothing is counted from the end of the array.
+func (f Slice) forward() bool {
+	return 0 <= f[0] && 0 <= f[1] && 0 <= f[2]
+}
+
+// includes returns true if the index is in a forward slice.
+func (f Slice) includes(index int) bool {
+	start, step := f[0], f[2]
+	if start == SliceNotSet {
+		start = 0
+	}
+	if step == SliceNotSet {
+		step = 1
+	}
+	return 0 < step && start <= index && index < f[1] && (index-start)%step == 0
+}
+
 func (f Slice) remove(value any) (out any, changed bool) {
 	out = value
 	switch tv := value.(type) {
