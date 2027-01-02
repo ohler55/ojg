@@ -274,3 +274,26 @@ func TestDiffArrayIgnores3(t *testing.T) {
 func TestPathString(t *testing.T) {
 	tt.Equal(t, "a[3].b", alt.Path{"a", 3, "b"}.String())
 }
+
+func TestDiffMapNilVsMissing(t *testing.T) {
+	diffs := alt.Diff(map[string]any{"a": nil}, map[string]any{})
+	tt.Equal(t, 1, len(diffs))
+	tt.Equal(t, alt.Path{"a"}, diffs[0])
+
+	diffs = alt.Diff(map[string]any{}, map[string]any{"a": nil})
+	tt.Equal(t, 1, len(diffs))
+	tt.Equal(t, alt.Path{"a"}, diffs[0])
+
+	diffs = alt.Diff(
+		map[string]any{"x": map[string]any{"a": nil}},
+		map[string]any{"x": map[string]any{}},
+	)
+	tt.Equal(t, 1, len(diffs))
+	tt.Equal(t, alt.Path{"x", "a"}, diffs[0])
+
+	diffs = alt.Diff(map[string]any{"a": nil}, map[string]any{}, alt.Path{"a"})
+	tt.Equal(t, 0, len(diffs))
+
+	dif := alt.Compare(map[string]any{"a": nil}, map[string]any{})
+	tt.Equal(t, alt.Path{"a"}, dif)
+}
