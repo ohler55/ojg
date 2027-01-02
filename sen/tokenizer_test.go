@@ -568,3 +568,34 @@ func TestTokenizerDecimalPointValidation(t *testing.T) {
 		tt.NotNil(t, err, suffix)
 	}
 }
+
+type testTokenHandler struct{}
+
+func (testTokenHandler) Null()         {}
+func (testTokenHandler) Bool(bool)     {}
+func (testTokenHandler) Int(int64)     {}
+func (testTokenHandler) Float(float64) {}
+func (testTokenHandler) Number(string) {}
+func (testTokenHandler) String(string) {}
+func (testTokenHandler) ObjectStart()  {}
+func (testTokenHandler) ObjectEnd()    {}
+func (testTokenHandler) Key(string)    {}
+func (testTokenHandler) ArrayStart()   {}
+func (testTokenHandler) ArrayEnd()     {}
+
+func TestTokenizerMissingObjectValue(t *testing.T) {
+	var h testTokenHandler
+	for _, src := range []string{"{a:}", "{a: }", "{a: 1, b:}", "{a: {b:}}"} {
+		if err := sen.TokenizeString(src, h); err == nil {
+			t.Errorf("TokenizeString(%q) succeeded, want error", src)
+		}
+	}
+	if err := sen.TokenizeLoad(iotest.OneByteReader(strings.NewReader("{a}")), h); err == nil {
+		t.Errorf("TokenizeLoad(%q) succeeded, want error", "{a}")
+	}
+	for _, src := range []string{"{}", "{a:1}", "{a:foo}", `{a:"x"}`, "{a:{}}", "{a:[]}"} {
+		if err := sen.TokenizeString(src, h); err != nil {
+			t.Errorf("TokenizeString(%q) unexpected error: %v", src, err)
+		}
+	}
+}
