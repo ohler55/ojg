@@ -1839,3 +1839,35 @@ func TestGetDescentOrder(t *testing.T) {
 		tt.Equal(t, oj.JSON(located[0]), oj.JSON(x.FirstNode(alt.Generify(data))), d.path)
 	}
 }
+
+func TestExprSlicePointers(t *testing.T) {
+	slice := []int{10, 20, 30, 40}
+	array := [4]int{10, 20, 30, 40}
+	for _, data := range []any{&slice, &array} {
+		x := jp.MustParseString("[::-2]")
+		tt.Equal(t, 40, x.First(data))
+		tt.Equal(t, true, x.Has(data))
+		tt.Equal(t, []any{40, 20}, x.Get(data))
+		var paths []string
+		for _, loc := range x.Locate(data, 0) {
+			paths = append(paths, loc.String())
+		}
+		tt.Equal(t, []string{"[3]", "[1]"}, paths)
+		var walked []string
+		x.Walk(data, func(path jp.Expr, nodes []any) {
+			walked = append(walked, fmt.Sprintf("%s=%v", path.String(), nodes[len(nodes)-1]))
+		})
+		tt.Equal(t, []string{"[3]=40", "[1]=20"}, walked)
+	}
+
+	rows := []map[string]any{{"id": 1}, {"id": 2}}
+	x := jp.MustParseString("[1:].id")
+	tt.Equal(t, []any{2}, x.Get(&rows))
+	tt.Equal(t, true, x.Has(&rows))
+	var missing *[]int
+	x = jp.MustParseString("[:]")
+	tt.Equal(t, false, x.Has(missing))
+	tt.Equal(t, 0, len(x.Get(missing)))
+	tt.Equal(t, 0, len(x.Locate(missing, 0)))
+	x.Walk(missing, func(jp.Expr, []any) { t.Error("unexpected match on nil pointer") })
+}

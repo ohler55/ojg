@@ -1939,9 +1939,8 @@ func reflectGetWildOne(data any) (any, bool) {
 
 func reflectGetSlice(data any, f Slice) (va []any) {
 	if !isNil(data) {
-		rd := reflect.ValueOf(data)
-		rt := rd.Type()
-		switch rt.Kind() {
+		rd := reflect.Indirect(reflect.ValueOf(data))
+		switch rd.Kind() {
 		case reflect.Slice, reflect.Array:
 			size := rd.Len()
 			start, end, step := f.startEndStep(size)
