@@ -19,6 +19,8 @@ func TestFloat(t *testing.T) {
            [set $.asm.d [float [time "2021-02-09T01:02:03.123456Z"]]]
            [set $.asm.e [float true]]
            [set $.asm.f [float abc]]
+           [set $.asm.g [float [time "1600-01-01T00:00:00Z"]]]
+           [set $.asm.h [float [time "1969-12-31T23:59:59.999999999Z"]]]
          ]`,
 		"{src: []}",
 	)
@@ -32,6 +34,8 @@ func TestFloat(t *testing.T) {
   d: 1.612832523123456e+09
   e: null
   f: null
+  g: -1.1676096e+10
+  h: -1e-09
 }`, sen.String(root["asm"], &opt))
 }
 

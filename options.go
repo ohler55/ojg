@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/ohler55/ojg/internal/timeconv"
 )
 
 const (
@@ -301,15 +303,14 @@ func (o *Options) AppendTime(buf []byte, t time.Time, sen bool) []byte {
 	case "", "nano":
 		buf = strconv.AppendInt(buf, t.UnixNano(), 10)
 	case "second":
-		// Decimal format but float is not accurate enough so build the output
-		// in two parts.
-		nano := t.UnixNano()
-		secs := nano / int64(time.Second)
-		if 0 < nano {
-			buf = append(buf, fmt.Sprintf("%d.%09d", secs, nano-(secs*int64(time.Second)))...)
-		} else {
-			buf = append(buf, fmt.Sprintf("%d.%09d", secs, -(nano-(secs*int64(time.Second))))...)
+		secs, nanos := t.Unix(), t.Nanosecond()
+		if secs < 0 && nanos != 0 {
+			// Unix rounds down. Write the sign separately so -0.x retains it.
+			buf = append(buf, '-')
+			secs = -(secs + 1)
+			nanos = int(time.Second) - nanos
 		}
+		buf = append(buf, fmt.Sprintf("%d.%09d", secs, nanos)...)
 	default:
 		buf = append(buf, '"')
 		buf = t.AppendFormat(buf, o.TimeFormat)
@@ -330,7 +331,7 @@ func (o *Options) DecomposeTime(t time.Time) (v any) {
 	case "", "nano":
 		v = t.UnixNano()
 	case "second":
-		v = float64(t.UnixNano()) / float64(time.Second)
+		v = timeconv.UnixSeconds(t)
 	default:
 		v = t.Format(o.TimeFormat)
 	}
