@@ -275,12 +275,20 @@ func (wr *Writer) appendJSON(data any, depth int) {
 	case alt.Genericer:
 		wr.appendJSON(td.Generic().Simplify(), depth)
 	case json.Marshaler:
+		if rv := reflect.ValueOf(td); rv.Kind() == reflect.Pointer && rv.IsNil() {
+			wr.buf = append(wr.buf, "null"...)
+			break
+		}
 		out, err := td.MarshalJSON()
 		if err != nil {
 			panic(err)
 		}
 		wr.buf = append(wr.buf, out...)
 	case encoding.TextMarshaler:
+		if rv := reflect.ValueOf(td); rv.Kind() == reflect.Pointer && rv.IsNil() {
+			wr.buf = append(wr.buf, "null"...)
+			break
+		}
 		out, err := td.MarshalText()
 		if err != nil {
 			panic(err)
