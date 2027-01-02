@@ -77,20 +77,20 @@ Scan/Parse delimited file
   Parse a file with multiple JSONs with each JSON on a single line with
   each separated by a newline character. Results are placed on a chan. The SEN
   file uses \x1e as a separator since some fields include newline characters.
-       json.Parse-chan       29180466 ns/op 18203206 B/op 388410 allocs/op
-         oj.Parse            11371582 ns/op 17340015 B/op 432001 allocs/op
-        sen.Parse            11461321 ns/op 17334093 B/op 434001 allocs/op
-        gen.Parse            11215326 ns/op 17339993 B/op 432001 allocs/op
-         oj.Scan              4886853 ns/op 17673521 B/op 432148 allocs/op
-        sen.Scan              5289391 ns/op 20033444 B/op 435042 allocs/op
-        gen.Scan              5352065 ns/op 20423220 B/op 433046 allocs/op
+       json.Parse-chan       29161418 ns/op 18202829 B/op 388406 allocs/op
+         oj.Parse            11353481 ns/op 17340059 B/op 432001 allocs/op
+        sen.Parse            11485395 ns/op 17334098 B/op 434001 allocs/op
+        gen.Parse            11304408 ns/op 17340007 B/op 432001 allocs/op
+         oj.Scan              4899769 ns/op 17673503 B/op 432148 allocs/op
+        sen.Scan              5050997 ns/op 17627764 B/op 434148 allocs/op
+        gen.Scan              4999052 ns/op 17673582 B/op 432152 allocs/op
 
-         oj.Scan         █████████████████████████████████████████▊ 5.97
-        sen.Scan         ██████████████████████████████████████▌ 5.52
-        gen.Scan         ██████████████████████████████████████▏ 5.45
-        gen.Parse        ██████████████████▏ 2.60
+         oj.Scan         █████████████████████████████████████████▋ 5.95
+        gen.Scan         ████████████████████████████████████████▊ 5.83
+        sen.Scan         ████████████████████████████████████████▍ 5.77
+        gen.Parse        ██████████████████  2.58
          oj.Parse        █████████████████▉ 2.57
-        sen.Parse        █████████████████▊ 2.55
+        sen.Parse        █████████████████▊ 2.54
        json.Parse-chan   ▓▓▓▓▓▓▓ 1.00
 
 Validate string/[]byte
