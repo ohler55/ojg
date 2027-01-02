@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/ohler55/ojg"
@@ -83,6 +84,30 @@ func TestScanChan(t *testing.T) {
 	close(rc)
 	sort.Ints(results)
 	tt.Equal(t, "[1 2 3]", pretty.SEN(results))
+}
+
+func TestScanChanRecycle(t *testing.T) {
+	var (
+		wg    sync.WaitGroup
+		count atomic.Int64
+	)
+	rc := make(chan any, 100)
+	wg.Add(1)
+	go func() {
+		for {
+			if _, active := <-rc; active {
+				count.Add(1)
+			} else {
+				break
+			}
+		}
+		wg.Done()
+	}()
+	oj.Scan(strings.NewReader(strings.Repeat("true\x1e", 1000)), 2, '\x1e', rc, ojg.BlankIsNil)
+	close(rc)
+	wg.Wait()
+
+	tt.Equal(t, 1000, count.Load())
 }
 
 func TestScanCallbackErr(t *testing.T) {

@@ -22,6 +22,7 @@ const maxParsers = 20
 func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 	sr := bufio.NewReader(r)
 	pchan := make(chan []byte, 100)
+	rchan := make(chan []byte, 100)
 	switch {
 	case parserCount == 0:
 		parserCount = 1
@@ -87,6 +88,7 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 							p.resultChan <- String(err.Error())
 						}
 					}
+					rchan <- block[:0]
 				} else {
 					break
 				}
@@ -96,11 +98,18 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 
 	var (
 		block []byte
+		b0    []byte
 		err   error
 		first = true
 	)
 	for {
-		block, err = sr.ReadBytes(delim)
+		b0, err = sr.ReadSlice(delim)
+		if 0 < len(rchan) {
+			block = <-rchan
+		} else {
+			block = make([]byte, 0, len(b0))
+		}
+		block = append(block, b0...)
 		if first {
 			// A byte order mark is not part of the first document.
 			block = bytes.TrimPrefix(block, []byte("\xef\xbb\xbf"))
@@ -119,5 +128,9 @@ func Scan(r io.Reader, parserCount uint, delim byte, args ...any) {
 		}
 	}
 	close(pchan)
+	for 0 < len(rchan) || 0 < len(pchan) {
+		<-rchan
+	}
 	wg.Wait()
+	close(rchan)
 }
