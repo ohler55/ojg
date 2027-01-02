@@ -63,6 +63,8 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
 - A jp.MatchHandler with several targets reports the matches of all of
   them when a filter is used, and a filter after a descent is checked at
   every depth.
+- oj writes a nil pointer such as `*time.Time` in a map or slice as
+  null instead of failing.
 
 ## [1.28.10] - 2026-11-24
 ### Added

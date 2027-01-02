@@ -1013,6 +1013,32 @@ func TestMarshalTextMarshaler(t *testing.T) {
 	tt.NotNil(t, err)
 }
 
+func TestMarshalNilMarshaler(t *testing.T) {
+	var m *Marsha
+	var tm *TM
+	var nt *time.Time
+	var nf *big.Float
+	for _, v := range []any{
+		m,
+		tm,
+		nt,
+		[]any{m},
+		[]any{tm},
+		[]any{nt},
+		map[string]any{"m": m},
+		map[string]any{"m": tm},
+		map[string]any{"at": nt},
+		map[string]any{"f": nf},
+		struct{ V any }{V: nt},
+	} {
+		expect, err := json.Marshal(v)
+		tt.Nil(t, err, "%T", v)
+		b, err := oj.Marshal(v)
+		tt.Nil(t, err, "%T", v)
+		tt.Equal(t, string(expect), string(b), "%T", v)
+	}
+}
+
 // Both has two encodings, a struct field is written with MarshalJSON().
 type Both struct{ val int }
 
