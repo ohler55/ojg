@@ -258,22 +258,29 @@ func (wr *Writer) appendSEN(data any, depth int) {
 		wr.appendObject(wr, td, depth)
 		wr.needSep = false
 
-	case alt.Simplifier:
-		wr.appendSEN(td.Simplify(), depth)
-	case alt.Genericer:
-		wr.appendSEN(td.Generic().Simplify(), depth)
-	case json.Marshaler:
-		out, err := td.MarshalJSON()
-		if err != nil {
-			panic(err)
+	case alt.Simplifier, alt.Genericer, json.Marshaler, encoding.TextMarshaler:
+		if rv := reflect.ValueOf(data); rv.Kind() == reflect.Pointer && rv.IsNil() {
+			wr.buf = append(wr.buf, "null"...)
+			break
 		}
-		wr.buf = append(wr.buf, out...)
-	case encoding.TextMarshaler:
-		out, err := td.MarshalText()
-		if err != nil {
-			panic(err)
+		switch v := data.(type) {
+		case alt.Simplifier:
+			wr.appendSEN(v.Simplify(), depth)
+		case alt.Genericer:
+			wr.appendSEN(v.Generic().Simplify(), depth)
+		case json.Marshaler:
+			out, err := v.MarshalJSON()
+			if err != nil {
+				panic(err)
+			}
+			wr.buf = append(wr.buf, out...)
+		case encoding.TextMarshaler:
+			out, err := v.MarshalText()
+			if err != nil {
+				panic(err)
+			}
+			wr.buf = wr.appendString(wr.buf, string(out), !wr.HTMLUnsafe)
 		}
-		wr.buf = wr.appendString(wr.buf, string(out), !wr.HTMLUnsafe)
 
 	case json.Number:
 		if len(td) == 0 {

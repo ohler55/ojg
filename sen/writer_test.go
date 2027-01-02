@@ -1361,3 +1361,83 @@ func TestWriteTypedMapOmitNilEmptyString(t *testing.T) {
   x: ""
 }`, sen.String(m, &opt))
 }
+
+type valTextMarshaler string
+
+func (v valTextMarshaler) MarshalText() ([]byte, error) {
+	return []byte(v), nil
+}
+
+type valSimplifier struct {
+	x int
+}
+
+func (v valSimplifier) Simplify() any {
+	return map[string]any{"x": v.x}
+}
+
+type valGenericer struct {
+	val int
+}
+
+func (v valGenericer) Generic() gen.Node {
+	return gen.Int(v.val)
+}
+
+type valSimpAndJSON struct{}
+
+func (valSimpAndJSON) Simplify() any                { return "simp" }
+func (valSimpAndJSON) MarshalJSON() ([]byte, error) { return []byte(`"json"`), nil }
+
+func TestWriterTypedNilPointer(t *testing.T) {
+	var wr sen.Writer
+	nilCases := []any{
+		(*json.RawMessage)(nil),
+		(*time.Time)(nil),
+		(*valTextMarshaler)(nil),
+		(*valSimplifier)(nil),
+		(*valGenericer)(nil),
+		(*valSimpAndJSON)(nil),
+	}
+	for i, v := range nilCases {
+		if got := string(wr.MustSEN(v)); got != "null" {
+			t.Errorf("case %d: MustSEN(%T) = %q, want %q", i, v, got, "null")
+		}
+		if got := wr.SEN(v); got != "null" {
+			t.Errorf("case %d: SEN(%T) = %q, want %q", i, v, got, "null")
+		}
+		var buf bytes.Buffer
+		if err := wr.Write(&buf, v); err != nil {
+			t.Errorf("case %d: Write(%T) unexpected error: %v", i, v, err)
+		} else if got := buf.String(); got != "null" {
+			t.Errorf("case %d: Write(%T) = %q, want %q", i, v, got, "null")
+		}
+	}
+	if got := string(wr.MustSEN(nilCases)); got != "[null null null null null null]" {
+		t.Errorf("MustSEN(nilCases) = %q, want %q", got, "[null null null null null null]")
+	}
+
+	raw := json.RawMessage("[1,2]")
+	tm := time.Date(2020, time.May, 7, 19, 29, 19, 0, time.UTC)
+	txt := valTextMarshaler("hello")
+	simp := valSimplifier{x: 3}
+	gn := valGenericer{val: 7}
+	both := valSimpAndJSON{}
+	nonNilCases := []struct {
+		v    any
+		want string
+	}{
+		{&raw, "[1,2]"},
+		{&tm, `"2020-05-07T19:29:19Z"`},
+		{&txt, "hello"},
+		{&simp, "{x:3}"},
+		{&gn, "7"},
+		{both, "simp"},
+		{&both, "simp"},
+	}
+	for i, tc := range nonNilCases {
+		if got := string(wr.MustSEN(tc.v)); got != tc.want {
+			t.Errorf("non-nil case %d: MustSEN(%T) = %q, want %q", i, tc.v, got, tc.want)
+		}
+	}
+}
