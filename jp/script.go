@@ -945,11 +945,29 @@ func evalStack(sstack []any, last *scriptRegexp) []any {
 			}
 		case in.code:
 			sstack[i] = false
-			if list, ok := right.([]any); ok {
+			switch list := right.(type) {
+			case []any:
 				for _, ev := range list {
 					if scriptEqual(left, ev) {
 						sstack[i] = true
 						break
+					}
+				}
+			case gen.Array:
+				for _, ev := range list {
+					if scriptEqual(left, ev) {
+						sstack[i] = true
+						break
+					}
+				}
+			default:
+				switch rv := reflect.ValueOf(right); rv.Kind() {
+				case reflect.Slice, reflect.Array:
+					for j := 0; j < rv.Len(); j++ {
+						if scriptEqual(left, rv.Index(j).Interface()) {
+							sstack[i] = true
+							break
+						}
 					}
 				}
 			}
