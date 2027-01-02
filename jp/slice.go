@@ -509,9 +509,8 @@ func (f Slice) locate(pp Expr, data, root any, rest Expr, max int) (locs []Expr)
 	case nil:
 		// no match
 	default:
-		rd := reflect.ValueOf(data)
-		rt := rd.Type()
-		switch rt.Kind() {
+		rd := reflect.Indirect(reflect.ValueOf(data))
+		switch rd.Kind() {
 		case reflect.Slice, reflect.Array:
 			start, end, step := f.startEndStep(rd.Len())
 			if step == 0 {
@@ -582,7 +581,7 @@ func (f Slice) Walk(rest, path Expr, nodes []any, cb func(path Expr, nodes []any
 	case Indexed:
 		max = tn.Size()
 	default:
-		rv := reflect.ValueOf(tn)
+		rv := reflect.Indirect(reflect.ValueOf(tn))
 		switch rv.Kind() {
 		case reflect.Slice, reflect.Array:
 			max = rv.Len()
