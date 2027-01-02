@@ -37,6 +37,9 @@ The structure and content of this file follows [Keep a Changelog](https://keepac
   value as 19.99 and not 19.989999771118164.
 - `alt.Float` and `alt.String` convert a `json.Number`, the type the
   parser uses for a number that is too large or too precise.
+- A map key that is an `encoding.TextMarshaler`, such as a `time.Time`,
+  is written as its marshaled text, the same as encoding/json, so that
+  it can be read back.
 - JSONPath ModifyOne and RemoveOne change the first match and not the
   last when a wildcard, slice, or union is followed by more of the
   path.
