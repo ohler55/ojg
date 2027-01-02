@@ -89,14 +89,14 @@ func TestScanChan(t *testing.T) {
 func TestScanChanRecycle(t *testing.T) {
 	var (
 		wg    sync.WaitGroup
-		count atomic.Int64
+		count int64
 	)
 	rc := make(chan any, 100)
 	wg.Add(1)
 	go func() {
 		for {
 			if _, active := <-rc; active {
-				count.Add(1)
+				atomic.AddInt64(&count, 1)
 			} else {
 				break
 			}
@@ -107,7 +107,7 @@ func TestScanChanRecycle(t *testing.T) {
 	close(rc)
 	wg.Wait()
 
-	tt.Equal(t, 1000, count.Load())
+	tt.Equal(t, 1000, atomic.LoadInt64(&count))
 }
 
 func TestScanCallbackErr(t *testing.T) {
