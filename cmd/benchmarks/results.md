@@ -77,20 +77,20 @@ Scan/Parse delimited file
   Parse a file with multiple JSONs with each JSON on a single line with
   each separated by a newline character. Results are placed on a chan. The SEN
   file uses \x1e as a separator since some fields include newline characters.
-       json.Parse-chan       29044026 ns/op 18201575 B/op 388389 allocs/op
-         oj.Parse            11334281 ns/op 17339990 B/op 432001 allocs/op
-        sen.Parse            11465718 ns/op 17334072 B/op 434001 allocs/op
-        gen.Parse            11282845 ns/op 17339996 B/op 432001 allocs/op
-         oj.Scan              5194936 ns/op 20423193 B/op 433042 allocs/op
-        sen.Scan              5272731 ns/op 20033459 B/op 435042 allocs/op
-        gen.Scan              5352922 ns/op 20423292 B/op 433047 allocs/op
+       json.Parse-chan       29180466 ns/op 18203206 B/op 388410 allocs/op
+         oj.Parse            11371582 ns/op 17340015 B/op 432001 allocs/op
+        sen.Parse            11461321 ns/op 17334093 B/op 434001 allocs/op
+        gen.Parse            11215326 ns/op 17339993 B/op 432001 allocs/op
+         oj.Scan              4886853 ns/op 17673521 B/op 432148 allocs/op
+        sen.Scan              5289391 ns/op 20033444 B/op 435042 allocs/op
+        gen.Scan              5352065 ns/op 20423220 B/op 433046 allocs/op
 
-         oj.Scan         ███████████████████████████████████████▏ 5.59
-        sen.Scan         ██████████████████████████████████████▌ 5.51
-        gen.Scan         █████████████████████████████████████▉ 5.43
-        gen.Parse        ██████████████████  2.57
-         oj.Parse        █████████████████▉ 2.56
-        sen.Parse        █████████████████▋ 2.53
+         oj.Scan         █████████████████████████████████████████▊ 5.97
+        sen.Scan         ██████████████████████████████████████▌ 5.52
+        gen.Scan         ██████████████████████████████████████▏ 5.45
+        gen.Parse        ██████████████████▏ 2.60
+         oj.Parse        █████████████████▉ 2.57
+        sen.Parse        █████████████████▊ 2.55
        json.Parse-chan   ▓▓▓▓▓▓▓ 1.00
 
 Validate string/[]byte

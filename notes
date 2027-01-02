@@ -1,10 +1,13 @@
 
 - Scan delimited files
- - unit tests
- - description
- - allow lower byte chars between json in general, if stack empty then lower byte chars are okay
- - try custom reader DelimReader
-  - batch read, build callback buffer, reuse with a release() method on the reader
+ - custom reader
+  - loop
+   - read fragment
+   - look for delim
+    - if found append to block and place on pchan
+    - if not found append to block and read next fragment
+
+
 
 - update readme to point at rfc 9535 instead of draft version for json path
  - rfc 7159 or rfc 8259
